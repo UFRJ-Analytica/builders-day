@@ -81,8 +81,20 @@ function posMovel(a: Movel | undefined, agora: number, dur = SEL_MS): [number, n
 /** Escala do ônibus 3D pelo zoom: menor de longe, tamanho cheio de perto. */
 const escalaOnibus = (zoom: number) => (zoom >= 16 ? 1.35 : zoom >= 15 ? 1.1 : zoom >= 13.5 ? 0.85 : zoom >= 12 ? 0.7 : zoom >= 10.5 ? 0.55 : 0.42);
 
-/** Faces do ônibus 3D (CSS 3D): sombra, laterais, frente, traseira e teto. A cor da linha vem em --cor. */
-const ONIBUS_HTML = '<div class="bus3d__caixa"><i class="bus3d__sombra"></i><i class="bus3d__lado bus3d__lado--a"></i><i class="bus3d__lado bus3d__lado--b"></i><i class="bus3d__frente"></i><i class="bus3d__tras"></i><i class="bus3d__teto"></i></div>';
+/** Ônibus visto de cima (SVG), com a frente para a direita (+x); a carroceria usa a cor da linha (--cor). */
+const ONIBUS_HTML = `<svg class="bus3d__svg" viewBox="0 0 120 48" width="40" height="16" aria-hidden="true">
+<line x1="97" y1="7" x2="100" y2="1" stroke="#1d232b" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="97" y1="41" x2="100" y2="47" stroke="#1d232b" stroke-width="2.4" stroke-linecap="round"/>
+<rect class="bus3d__corpo" x="3" y="5" width="113" height="38" rx="8"/>
+<rect x="3" y="5" width="113" height="38" rx="8" fill="url(#bus3d-brilho)"/>
+<rect x="93" y="9" width="13" height="30" rx="4" fill="#2c3a46"/>
+<rect x="95" y="11" width="4" height="26" rx="2" fill="#ffffff" opacity=".18"/>
+<g fill="#2c3a46"><rect x="12" y="6.5" width="16" height="3" rx="1"/><rect x="31" y="6.5" width="16" height="3" rx="1"/><rect x="50" y="6.5" width="16" height="3" rx="1"/><rect x="69" y="6.5" width="16" height="3" rx="1"/>
+<rect x="12" y="38.5" width="16" height="3" rx="1"/><rect x="31" y="38.5" width="16" height="3" rx="1"/><rect x="50" y="38.5" width="16" height="3" rx="1"/><rect x="69" y="38.5" width="16" height="3" rx="1"/></g>
+<g fill="#3a4855" stroke="#1d232b" stroke-width=".8"><rect x="18" y="18" width="15" height="12" rx="2"/><rect x="43" y="18" width="15" height="12" rx="2"/><rect x="68" y="18" width="15" height="12" rx="2"/></g>
+<g fill="#ffffff" opacity=".22"><rect x="20" y="19.5" width="5" height="9" rx="1"/><rect x="45" y="19.5" width="5" height="9" rx="1"/><rect x="70" y="19.5" width="5" height="9" rx="1"/></g>
+<defs><linearGradient id="bus3d-brilho" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient></defs>
+</svg>`;
 
 /** Rumo (graus) do deslocamento entre duas posições, ou null se ficou parado. */
 function rumoEntre(de: [number, number], para: [number, number]): number | null {
