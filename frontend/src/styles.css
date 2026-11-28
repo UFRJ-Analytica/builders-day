@@ -302,7 +302,8 @@ a:hover { text-decoration: underline; }
 .bus3d__frente { left: 34px; background: linear-gradient(to right, #3a3f47 0 9%, var(--cor) 9% 26%, #0f1722 26% 86%, #ffffff 86%); }
 .bus3d__tras { left: 0; background: linear-gradient(to right, #3a3f47 0 9%, var(--cor) 9% 30%, #ffffff 30% 70%, #1d2733 70% 88%, #ffffff 88%); }
 .bus3d__teto { left: 0; top: 0; width: 34px; height: 13px; border-radius: 1.5px; transform: translateZ(12px);
-  background: linear-gradient(to right, #ffffff 0 62%, var(--cor) 62% 68%, #ffffff 68% 88%, #dfe4ea 88%);
-  border: 0.8px solid rgba(0,0,0,.28); box-shadow: inset 0 0 0 2px rgba(255,255,255,.6); }
-.bus3d__teto::after { content: ""; position: absolute; left: 9px; top: 3.5px; width: 10px; height: 6px; border-radius: 1px; background: #c9d0d8; }
+  background: var(--cor); border: 0.8px solid rgba(0,0,0,.3); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
+/* faixa branca em seta, da traseira para a frente: indica o sentido do movimento */
+.bus3d__teto::after { content: ""; position: absolute; left: 5px; top: 2px; width: 25px; height: 9px; background: #ffffff;
+  clip-path: polygon(0 36%, 68% 36%, 68% 0, 100% 50%, 68% 100%, 68% 64%, 0 64%); }
 .bus3d--alvo .bus3d__teto { outline: 2px solid #12BBEF; }
