@@ -44,3 +44,26 @@ python -m agente.llm "Olá"     # teste rápido
 
 `executa_com_ferramentas(llm, mensagens, ferramentas, funcoes)` roda o laço do agente:
 o modelo pede uma ferramenta, o backend executa a função Python e devolve o resultado, até a resposta final.
+
+## API e agente
+
+```bash
+cd backend
+pip install -r requirements.txt
+cp .env.example .env               # preencha OPENROUTER_API_KEY
+uvicorn api:app --host 0.0.0.0 --port 8000
+```
+
+| Rota | O que faz |
+| --- | --- |
+| `GET /api/saude` | Modo (ao vivo ou replay), veículos em memória, última atualização do feed |
+| `POST /api/chat` | `{"usuario_id", "mensagem", "lat"?, "lon"?}` → `{"resposta"}`. `lat`/`lon` = localização atual (origem A) |
+| `GET /api/rotas` | `lat_a, lon_a, lat_b, lon_b, horario?, linhas?` → opções diretas e com uma baldeação, próximos ônibus, rotas indisponíveis |
+| `GET /api/geocodificar` | `endereco` → lista de `{nome, lat, lon}` (Nominatim/OpenStreetMap) |
+| `GET /api/usuarios/{id}` | Perfil e pedidos registrados |
+
+- **GPS ao vivo:** o backend lê o feed GTFS-Realtime da SMTR a cada 30 s e guarda 30 min por veículo.
+  A API `its.mobilidade.rio` estava devolvendo erro 500 em 28/11, por isso o feed GTFS-RT é a fonte.
+- **Replay:** `REPLAY_GPS=<arquivo .jsonl.gz> REPLAY_INICIO=2026-11-21T13:20:00Z` usa um arquivo gravado com horário simulado.
+- **Deploy:** o backend precisa do GTFS. Copie `gtfs_schedule.zip` para `backend/data/` (ou defina `GTFS_ZIP`).
+  Na primeira subida ele monta o cache da rede (~20 s). `backend/data/modelo/tempos.json` já vem no repositório.

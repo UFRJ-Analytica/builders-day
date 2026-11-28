@@ -8,6 +8,8 @@ MOBILIDADE_DIR = os.environ.get(
     "MOBILIDADE_DIR",
     r"C:\Users\marce\Documents\UFRJ\taicor_hkt\builders-day-rio-main\builders-day-rio-main\mobilidade",
 )
-GTFS_ZIP = os.environ.get("GTFS_ZIP", os.path.join(MOBILIDADE_DIR, "referencias", "gtfs_schedule.zip"))
+_GTFS_LOCAL = os.path.join(BACKEND, "data", "gtfs_schedule.zip")  # para o deploy: copie o zip para cá
+GTFS_ZIP = os.environ.get("GTFS_ZIP") or (_GTFS_LOCAL if os.path.exists(_GTFS_LOCAL) else
+                                          os.path.join(MOBILIDADE_DIR, "referencias", "gtfs_schedule.zip"))
 CACHE_DIR = os.environ.get("CACHE_DIR", os.path.join(BACKEND, "data", "cache"))
 MODELO_DIR = os.environ.get("MODELO_DIR", os.path.join(BACKEND, "data", "modelo"))

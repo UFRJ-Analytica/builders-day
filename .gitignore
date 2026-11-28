@@ -3,3 +3,4 @@ __pycache__/
 backend/data/cache/
 .env
 backend/.env
+backend/data/usuarios.json
