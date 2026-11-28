@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { BusFront, Crosshair, Home, MapPin, Minus, Navigation, Pause, Play, Plus, X } from 'lucide-react';
-import { api, hora, posicaoEm, type Chegada, type Evento, type GeoJSON, type Linha, type LinhaResumo, type Meta, type Ponto, type Trilha } from '../api';
+import { BusFront, Crosshair, Footprints, Home, Loader2, MapPin, Minus, Navigation, Plus, Route as RouteIcon, Search, X } from 'lucide-react';
+import { aoVivo, api, horaRio, type ChegadaVivo, type Evento, type GeoJSON, type Linha, type LinhaResumo, type Lugar, type Meta, type Planejamento, type Ponto, type Vivo } from '../api';
 import { ESTILOS, MapController, RIO, projetar, type Camera } from './controller';
 import type { AcoesMapa, EstadoMapa } from './estado';
 import type { Sessao } from '../session';
@@ -10,24 +10,36 @@ type Alvo =
   | { tipo: 'onibus'; id: string; servico: string; lon: number; lat: number; v: number; rumo: number }
   | { tipo: 'ponto'; id: string; nome: string; servicos: string[]; lon: number; lat: number };
 
-type Quadro = { t: number; ativosSel: number; velSel: number | null; ativosFrota: number; velFrota: number | null };
+type Quadro = { agora: number; ativosSel: number; velSel: number | null; ativosFrota: number; velFrota: number | null };
 
-type Dados = {
-  linhas: Map<string, Linha>;
-  trilhas: Map<string, Trilha[]>;
-  chegadas: Map<string, Chegada[]>;
-  frota: Trilha[] | null;
+/** Posição animada: o ônibus desliza da posição anterior para a nova entre duas consultas. */
+type Movel = { v: Vivo; de: [number, number]; para: [number, number]; desde: number };
+
+type Rota = {
+  origemTexto: string;
+  destinoTexto: string;
+  origem: Lugar | null;
+  destino: Lugar | null;
+  plano: Planejamento | null;
+  escolhida: number;
+  carregando: boolean;
+  erro: string | null;
 };
 
-const VELOCIDADES = [1, 10, 30, 60];
+const SEL_MS = 15_000; // consulta das linhas escolhidas
+const FROTA_MS = 30_000; // consulta da frota inteira
 const COR_PARADO = '#D93A2B';
 const COR_LENTO = '#E5A100';
 const COR_FLUINDO = '#0BB975';
 const COR_SEM_DADO = '#85868C';
+const COR_PE = '#5B6270';
+const MINHA_LOCAL = 'Minha localização';
+/** Cores dos trechos de ônibus da rota (1º, 2º...), fortes nos estilos claro e escuro. */
+const COR_TRECHOS = ['#12BBEF', '#F29F05'];
 
 const corVelocidade = (v: number) => (v < 0 ? COR_SEM_DADO : v === 0 ? COR_PARADO : v < 15 ? COR_LENTO : COR_FLUINDO);
 
-/** Cor de uma linha da rede pela velocidade média dos seus veículos na janela. */
+/** Cor de uma linha da rede pela velocidade média dos seus veículos (indicador do GTFS/histórico). */
 const corLinhaVel = (veiculos: number, vel: number) => (!veiculos ? COR_SEM_DADO : vel < 20 ? COR_PARADO : vel < 26 ? COR_LENTO : COR_FLUINDO);
 
 function dist2(a: [number, number], x: number, y: number) {
@@ -44,15 +56,35 @@ function enquadrar(coords: [number, number][], w: number, h: number): { lon: num
   const my = (lat: number) => ((1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2) * 512;
   const dx = Math.max(mx(x1) - mx(x0), 1e-6);
   const dy = Math.max(my(y0) - my(y1), 1e-6);
-  const zoom = Math.min(16, Math.log2(Math.min((w * 0.78) / dx, (h * 0.7) / dy)));
+  const zoom = Math.min(16, Math.log2(Math.min((w * 0.7) / dx, (h * 0.6) / dy)));
   return { lon: (x0 + x1) / 2, lat: (y0 + y1) / 2, zoom };
 }
 
+/** Atualiza o mapa de móveis com uma nova leitura do GPS, guardando de onde cada ônibus parte. */
+function atualizarMoveis(m: Map<string, Movel>, lista: Vivo[], agora: number) {
+  const vistos = new Set<string>();
+  for (const v of lista) {
+    vistos.add(v.id);
+    const a = m.get(v.id);
+    const pos = posMovel(a, agora);
+    m.set(v.id, { v, de: pos ?? [v.lon, v.lat], para: [v.lon, v.lat], desde: agora });
+  }
+  for (const id of [...m.keys()]) if (!vistos.has(id)) m.delete(id);
+}
+
+function posMovel(a: Movel | undefined, agora: number, dur = SEL_MS): [number, number] | null {
+  if (!a) return null;
+  const f = Math.min(1, (agora - a.desde) / dur);
+  return [a.de[0] + (a.para[0] - a.de[0]) * f, a.de[1] + (a.para[1] - a.de[1]) * f];
+}
+
+const minutos = (s: number) => (s < 60 ? 'agora' : `${Math.round(s / 60)} min`);
+
 export function MapStage({
   sessao,
-  meta,
+  meta: _meta,
   resumo,
-  eventos,
+  eventos: _eventos,
   estado,
   setEstado,
   acoes,
@@ -75,10 +107,14 @@ export function MapStage({
   const [rede, setRede] = useState<GeoJSON | null>(null);
   const [alvo, setAlvo] = useState<Alvo | null>(null);
   const [seguindo, setSeguindo] = useState<string | null>(null);
-  const [quadro, setQuadro] = useState<Quadro>({ t: 0, ativosSel: 0, velSel: null, ativosFrota: 0, velFrota: null });
+  const [quadro, setQuadro] = useState<Quadro>({ agora: Date.now() / 1000, ativosSel: 0, velSel: null, ativosFrota: 0, velFrota: null });
+  const [chegadasAlvo, setChegadasAlvo] = useState<ChegadaVivo[] | null>(null);
+  const [gpsAt, setGpsAt] = useState<number | null>(null);
+  const [rota, setRota] = useState<Rota>({ origemTexto: MINHA_LOCAL, destinoTexto: '', origem: null, destino: null, plano: null, escolhida: 0, carregando: false, erro: null });
 
-  const dados = useRef<Dados>({ linhas: new Map(), trilhas: new Map(), chegadas: new Map(), frota: null });
-  const simT = useRef(20 * 60);
+  const linhasGtfs = useRef(new Map<string, Linha>());
+  const sel = useRef(new Map<string, Movel>());
+  const frota = useRef(new Map<string, Movel>());
   const estadoRef = useRef(estado);
   estadoRef.current = estado;
   const alvoRef = useRef(alvo);
@@ -88,22 +124,19 @@ export function MapStage({
   /** O que está desenhado e pode ser clicado, do último quadro. */
   const clicaveis = useRef<{ onibus: Alvo[]; frota: Alvo[]; pontos: Alvo[] }>({ onibus: [], frota: [], pontos: [] });
 
-  /** Trilha de um veículo pelo id: resolução cheia se a linha tem, senão a da frota. */
-  const indice = useRef(new Map<string, Trilha>());
-  const trilhaDe = (id: string): Trilha | undefined => {
-    let tr = indice.current.get(id);
-    if (!tr) {
-      for (const lista of dados.current.trilhas.values()) if ((tr = lista.find((x) => x.id === id))) break;
-      tr ??= dados.current.frota?.find((x) => x.id === id);
-      if (tr) indice.current.set(id, tr);
-    }
-    return tr;
-  };
-
-  const duracao = meta.t1 - meta.t0;
   const cores = useMemo(() => new Map(resumo.map((l) => [l.servico, l])), [resumo]);
   const escuro = ESTILOS.find((e) => e.id === estado.estilo)?.escuro ?? false;
   const casa = sessao.papel === 'cliente' ? { lon: sessao.cliente.lon, lat: sessao.cliente.lat } : null;
+  const modoRota = estado.modo === 'rota';
+  const opcao = modoRota ? rota.plano?.opcoes[rota.escolhida] ?? null : null;
+
+  /** Linhas cujos ônibus aparecem: as escolhidas, ou as da rota no modo Rota. */
+  const linhasVisiveis = useMemo(
+    () => (modoRota ? [...new Set(opcao?.pernas.map((p) => p.linha) ?? [])] : estado.linhas),
+    [modoRota, opcao, estado.linhas],
+  );
+  const linhasVisiveisRef = useRef(linhasVisiveis);
+  linhasVisiveisRef.current = linhasVisiveis;
 
   // ---- o motor ficou pronto -------------------------------------------------
   useEffect(() => {
@@ -112,7 +145,6 @@ export function MapStage({
       if (!w || ctl.current) return;
       ctl.current = new MapController(w);
       setPronto(true);
-      // Chegada: do globo até o Rio.
       if (!casa) {
         chegou.current = true;
         ctl.current.flyTo(RIO.lon, RIO.lat, RIO.zoom, 3200);
@@ -126,7 +158,6 @@ export function MapStage({
       else if (e.data.tipo === 'hover') pairar(e.data.x, e.data.y);
     };
     addEventListener('message', ouvir);
-    // O iframe pode ter ficado pronto antes deste efeito (recarga a quente).
     const w = iframe.current?.contentWindow as (Window & { gpuiMap?: { map_camera_json(): string } }) | null | undefined;
     try {
       if (w?.gpuiMap && w.gpuiMap.map_camera_json() !== 'null') aoPronto();
@@ -137,43 +168,17 @@ export function MapStage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ---- dados ----------------------------------------------------------------
+  // ---- dados estáticos (traçados do GTFS) -------------------------------------
   useEffect(() => {
     if (estado.camadas.rede && !rede) api.rede().then(setRede).catch(() => undefined);
   }, [estado.camadas.rede, rede]);
-
-  useEffect(() => {
-    if (!estado.camadas.frota && estado.linhas.every((s) => dados.current.trilhas.has(s))) return;
-    let vivo = true;
-    const precisaFrota = estado.camadas.frota || estado.linhas.some((s) => !meta.destaques.includes(s));
-    (async () => {
-      if (precisaFrota && !dados.current.frota) {
-        dados.current.frota = await api.frota();
-        if (vivo) setVersao((v) => v + 1);
-      }
-    })();
-    return () => {
-      vivo = false;
-    };
-  }, [estado.camadas.frota, estado.linhas, meta.destaques]);
 
   useEffect(() => {
     let vivo = true;
     (async () => {
       await Promise.all(
         estado.linhas.map(async (s) => {
-          const d = dados.current;
-          if (!d.linhas.has(s)) d.linhas.set(s, await api.linha(s));
-          if (!d.chegadas.has(s)) d.chegadas.set(s, await api.chegadas(s));
-          if (!d.trilhas.has(s)) {
-            const cheio = await api.replay(s);
-            if (cheio) d.trilhas.set(s, cheio);
-            else {
-              // Linha fora dos destaques: a trilha sai da frota amostrada.
-              d.frota ??= await api.frota();
-              d.trilhas.set(s, d.frota.filter((t) => t.servico === s));
-            }
-          }
+          if (!linhasGtfs.current.has(s)) linhasGtfs.current.set(s, await api.linha(s));
         }),
       );
       if (vivo) setVersao((v) => v + 1);
@@ -183,13 +188,62 @@ export function MapStage({
     };
   }, [estado.linhas]);
 
+  // ---- GPS ao vivo: linhas visíveis a cada 15 s, frota a cada 30 s ------------
+  const chaveLinhas = linhasVisiveis.join(',');
+  useEffect(() => {
+    let vivo = true;
+    const ler = async () => {
+      const linhas = linhasVisiveisRef.current;
+      if (!linhas.length) {
+        sel.current.clear();
+        return;
+      }
+      try {
+        const r = await aoVivo.veiculos(linhas);
+        if (!vivo) return;
+        atualizarMoveis(sel.current, r.veiculos, performance.now());
+        setGpsAt(r.instante);
+      } catch (e) {
+        console.warn('ao vivo:', e);
+      }
+    };
+    ler();
+    const id = setInterval(ler, SEL_MS);
+    return () => {
+      vivo = false;
+      clearInterval(id);
+    };
+  }, [chaveLinhas]);
+
+  useEffect(() => {
+    if (!estado.camadas.frota) {
+      frota.current.clear();
+      return;
+    }
+    let vivo = true;
+    const ler = async () => {
+      try {
+        const r = await aoVivo.veiculos();
+        if (vivo) atualizarMoveis(frota.current, r.veiculos, performance.now());
+      } catch (e) {
+        console.warn('frota ao vivo:', e);
+      }
+    };
+    ler();
+    const id = setInterval(ler, FROTA_MS);
+    return () => {
+      vivo = false;
+      clearInterval(id);
+    };
+  }, [estado.camadas.frota]);
+
   // Cliente: a chegada enquadra as linhas dele (e a casa) assim que carregam.
   const chegou = useRef(false);
   useEffect(() => {
     const c = ctl.current;
     if (!pronto || !c || chegou.current) return;
-    const coords = estado.linhas.flatMap((s) => dados.current.linhas.get(s)?.tracados.flatMap((t) => t.coords) ?? []);
-    if (estado.linhas.length && !estado.linhas.every((s) => dados.current.linhas.has(s))) return;
+    const coords = estado.linhas.flatMap((s) => linhasGtfs.current.get(s)?.tracados.flatMap((t) => t.coords) ?? []);
+    if (estado.linhas.length && !estado.linhas.every((s) => linhasGtfs.current.has(s))) return;
     chegou.current = true;
     if (casa) coords.push([casa.lon, casa.lat]);
     if (coords.length < 2) {
@@ -207,7 +261,7 @@ export function MapStage({
     if (!casa) return null;
     let melhor: { p: Ponto; servico: string; d: number } | null = null;
     for (const s of estado.linhas) {
-      for (const tr of dados.current.linhas.get(s)?.tracados ?? []) {
+      for (const tr of linhasGtfs.current.get(s)?.tracados ?? []) {
         for (const p of tr.pontos) {
           const d = Math.hypot((p.lon - casa.lon) * 0.921, p.lat - casa.lat) * 111_000;
           if (d < 1200 && (!melhor || d < melhor.d)) melhor = { p, servico: s, d };
@@ -218,32 +272,32 @@ export function MapStage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [versao, estado.linhas, casa?.lon, casa?.lat]);
 
-  const proximasChegadas = useCallback(
-    (pontoId: string, t: number, max = 5) => {
-      const out: { servico: string; veiculo: string; em: number }[] = [];
-      for (const s of estadoRef.current.linhas) {
-        for (const c of dados.current.chegadas.get(s) ?? []) {
-          if (c.ponto === pontoId && c.t >= t) out.push({ servico: s, veiculo: c.veiculo, em: c.t - t });
-        }
-      }
-      return out.sort((a, b) => a.em - b.em).slice(0, max);
-    },
-    [],
-  );
+  // Próximo ônibus no meu ponto: previsão do modelo sobre o GPS ao vivo.
+  const [proximoMeuPonto, setProximoMeuPonto] = useState<ChegadaVivo | null>(null);
+  useEffect(() => {
+    if (!meuPonto || modoRota) return;
+    let vivo = true;
+    const ler = () => aoVivo.chegadas(meuPonto.p.id, estado.linhas).then((r) => vivo && setProximoMeuPonto(r.chegadas[0] ?? null)).catch(() => undefined);
+    ler();
+    const id = setInterval(ler, 30_000);
+    return () => {
+      vivo = false;
+      clearInterval(id);
+    };
+  }, [meuPonto, modoRota, estado.linhas]);
 
   // ---- camadas estáticas ----------------------------------------------------
   useEffect(() => {
     const c = ctl.current;
     if (!pronto || !c) return;
     const { camadas, linhas } = estado;
-    // Remove e repõe na ordem: rede por baixo, linhas escolhidas por cima.
-    for (const n of ['rede', 'sel-borda', 'sel']) c.remover(n);
+    for (const n of ['rede', 'sel-borda', 'sel', 'rota-pe', 'rota-borda', 'rota']) c.remover(n);
 
-    if (camadas.rede && rede) {
+    if (camadas.rede && rede && !modoRota) {
       c.linhas(
         'rede',
         rede.features
-          .filter((f) => !(camadas.linhas && linhas.includes(String(f.properties.servico))))
+          .filter((f) => modoRota || !(camadas.linhas && linhas.includes(String(f.properties.servico))))
           .map((f) => ({
             ...f,
             properties: {
@@ -256,53 +310,80 @@ export function MapStage({
       );
     }
 
-    const tracados = linhas.flatMap((s) => {
-      const l = dados.current.linhas.get(s);
-      return l ? l.tracados.map((t) => ({ l, t })) : [];
-    });
-    if (camadas.linhas && tracados.length) {
-      const feature = (cor: string, largura: number[]) => ({ l, t }: (typeof tracados)[number]) => ({
-        type: 'Feature',
-        properties: {
-          servico: l.servico,
-          'line-color': cor || l.cor,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 9, largura[0], 13, largura[1], 17, largura[2]],
-        },
-        geometry: { type: 'LineString', coordinates: t.coords },
-      });
-      c.linhas('sel-borda', tracados.map(feature(escuro ? '#0b1220' : '#ffffff', [4.5, 8, 14])));
-      c.linhas('sel', tracados.map(feature('', [2.5, 5, 9])));
-    }
-
-    // Pontos de parada das linhas escolhidas (sem repetir o que duas linhas dividem).
     const vistos = new Map<string, Alvo & { tipo: 'ponto' }>();
-    if (camadas.pontos) {
-      for (const { l, t } of tracados) {
-        for (const p of t.pontos) {
-          const a = vistos.get(p.id);
-          if (a) {
-            if (!a.servicos.includes(l.servico)) a.servicos.push(l.servico);
-          } else vistos.set(p.id, { tipo: 'ponto', id: p.id, nome: p.nome, servicos: [l.servico], lon: p.lon, lat: p.lat });
+    if (modoRota) {
+      // A rota escolhida: trechos de ônibus na cor da linha e caminhadas em cinza.
+      if (opcao && rota.origem && rota.destino) {
+        const largura = (a: number, b: number, d: number) => ['interpolate', ['linear'], ['zoom'], 9, a, 13, b, 17, d];
+        const pe: [number, number][][] = [];
+        let de: [number, number] = [rota.origem.lon, rota.origem.lat];
+        for (const p of opcao.pernas) {
+          pe.push([de, [p.embarque_lon, p.embarque_lat]]);
+          de = [p.desembarque_lon, p.desembarque_lat];
+        }
+        pe.push([de, [rota.destino.lon, rota.destino.lat]]);
+        c.linhas('rota-pe', pe.map((coords) => ({ type: 'Feature', properties: { 'line-color': COR_PE, 'line-width': largura(1.5, 3, 5), 'line-opacity': 0.85 }, geometry: { type: 'LineString', coordinates: coords } })));
+        c.linhas('rota-borda', opcao.pernas.map((p) => ({ type: 'Feature', properties: { 'line-color': escuro ? '#0b1220' : '#ffffff', 'line-width': largura(5, 9, 15) }, geometry: { type: 'LineString', coordinates: p.coords } })));
+        c.linhas('rota', opcao.pernas.map((p, i) => ({ type: 'Feature', properties: { servico: p.linha, 'line-color': COR_TRECHOS[i % COR_TRECHOS.length], 'line-width': largura(3, 6, 10) }, geometry: { type: 'LineString', coordinates: p.coords } })));
+        for (const p of opcao.pernas) {
+          vistos.set(p.embarque_stop_id, { tipo: 'ponto', id: p.embarque_stop_id, nome: p.embarque_ponto, servicos: [p.linha], lon: p.embarque_lon, lat: p.embarque_lat });
+          vistos.set(p.desembarque_stop_id, { tipo: 'ponto', id: p.desembarque_stop_id, nome: p.desembarque_ponto, servicos: [p.linha], lon: p.desembarque_lon, lat: p.desembarque_lat });
+        }
+      }
+    } else {
+      const tracados = linhas.flatMap((s) => {
+        const l = linhasGtfs.current.get(s);
+        return l ? l.tracados.map((t) => ({ l, t })) : [];
+      });
+      if (camadas.linhas && tracados.length) {
+        const feature = (cor: string, largura: number[]) => ({ l, t }: (typeof tracados)[number]) => ({
+          type: 'Feature',
+          properties: {
+            servico: l.servico,
+            'line-color': cor || l.cor,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 9, largura[0], 13, largura[1], 17, largura[2]],
+          },
+          geometry: { type: 'LineString', coordinates: t.coords },
+        });
+        c.linhas('sel-borda', tracados.map(feature(escuro ? '#0b1220' : '#ffffff', [4.5, 8, 14])));
+        c.linhas('sel', tracados.map(feature('', [2.5, 5, 9])));
+      }
+      if (camadas.pontos) {
+        for (const { l, t } of tracados) {
+          for (const p of t.pontos) {
+            const a = vistos.get(p.id);
+            if (a) {
+              if (!a.servicos.includes(l.servico)) a.servicos.push(l.servico);
+            } else vistos.set(p.id, { tipo: 'ponto', id: p.id, nome: p.nome, servicos: [l.servico], lon: p.lon, lat: p.lat });
+          }
         }
       }
     }
     const pontos = [...vistos.values()];
     clicaveis.current.pontos = pontos;
     const csv = pontos.map((p) => `${p.lon},${p.lat}`);
-    c.pontos('pontos-borda', 'lon,lat', csv, { 'circle-color': escuro ? '#ffffff' : '#13335a', 'circle-radius': 4.2 });
-    c.pontos('pontos', 'lon,lat', csv, { 'circle-color': escuro ? '#13335a' : '#ffffff', 'circle-radius': 2.6 });
-  }, [pronto, versao, rede, escuro, estado.camadas.rede, estado.camadas.linhas, estado.camadas.pontos, estado.corFrota, estado.linhas]);
+    c.pontos('pontos-borda', 'lon,lat', csv, { 'circle-color': escuro ? '#ffffff' : '#13335a', 'circle-radius': modoRota ? 6 : 4.2 });
+    c.pontos('pontos', 'lon,lat', csv, { 'circle-color': escuro ? '#13335a' : '#ffffff', 'circle-radius': modoRota ? 3.8 : 2.6 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pronto, versao, rede, escuro, estado.camadas.rede, estado.camadas.linhas, estado.camadas.pontos, estado.corFrota, estado.linhas, modoRota, opcao, rota.origem, rota.destino]);
 
-  // Marcadores com rótulo: a casa e o ponto escolhido.
+  // Marcadores com rótulo.
   useEffect(() => {
     const c = ctl.current;
     if (!pronto || !c) return;
     const m: Parameters<MapController['marcadores']>[0] = [];
-    if (estado.camadas.casa && casa) m.push({ lon: casa.lon, lat: casa.lat, label: 'Minha casa', kind: 'address' });
-    if (alvo?.tipo === 'ponto') m.push({ lon: alvo.lon, lat: alvo.lat, label: alvo.nome, kind: 'arrival' });
-    else if (meuPonto && estado.camadas.casa) m.push({ lon: meuPonto.p.lon, lat: meuPonto.p.lat, label: `Meu ponto · ${meuPonto.p.nome}`, kind: 'arrival' });
+    if (modoRota) {
+      if (rota.origem) m.push({ lon: rota.origem.lon, lat: rota.origem.lat, label: 'Origem', kind: 'address' });
+      if (rota.destino) m.push({ lon: rota.destino.lon, lat: rota.destino.lat, label: 'Destino', kind: 'address' });
+      if (opcao) m.push({ lon: opcao.pernas[0].embarque_lon, lat: opcao.pernas[0].embarque_lat, label: `Embarque · ${opcao.pernas[0].embarque_ponto}`, kind: 'arrival' });
+    } else {
+      if (estado.camadas.casa && casa) m.push({ lon: casa.lon, lat: casa.lat, label: 'Minha casa', kind: 'address' });
+      if (alvo?.tipo === 'ponto') m.push({ lon: alvo.lon, lat: alvo.lat, label: alvo.nome, kind: 'arrival' });
+      else if (meuPonto && estado.camadas.casa) m.push({ lon: meuPonto.p.lon, lat: meuPonto.p.lat, label: `Meu ponto · ${meuPonto.p.nome}`, kind: 'arrival' });
+    }
     c.marcadores(m);
-  }, [pronto, estado.camadas.casa, casa?.lon, casa?.lat, alvo, meuPonto]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pronto, estado.camadas.casa, casa?.lon, casa?.lat, alvo, meuPonto, modoRota, opcao, rota.origem, rota.destino]);
 
   // ---- estilo e câmera ------------------------------------------------------
   const primeiroEstilo = useRef(true);
@@ -331,7 +412,7 @@ export function MapStage({
     else c.easeTo({ lon: -43.3, lat: -18, zoom: 2.1, pitch: 0, bearing: 0 }, 2200);
   }, [pronto, estado.visao]);
 
-  // ---- o relógio do replay e as camadas que se movem -------------------------
+  // ---- laço de desenho: ônibus deslizando entre as leituras do GPS -----------
   useEffect(() => {
     if (!pronto) return;
     let raf = 0;
@@ -348,8 +429,6 @@ export function MapStage({
       if (!c) return;
       const dt = Math.min(0.25, (agora - anterior) / 1000);
       anterior = agora;
-      if (e.tocando) simT.current = (simT.current + dt * e.vel) % duracao;
-      const t = simT.current;
 
       if (e.girar && !seguindoRef.current) {
         const cam = c.camera();
@@ -359,18 +438,15 @@ export function MapStage({
       if (agora - ultOnibus > 90) {
         ultOnibus = agora;
         const lista: (Alvo & { tipo: 'onibus' })[] = [];
-        if (e.camadas.onibus) {
-          for (const s of e.linhas) {
-            for (const tr of dados.current.trilhas.get(s) ?? []) {
-              const p = posicaoEm(tr, t);
-              if (p) lista.push({ tipo: 'onibus', id: tr.id, servico: s, ...p });
-            }
+        if (e.camadas.onibus || e.modo === 'rota') {
+          for (const m of sel.current.values()) {
+            const p = posMovel(m, agora);
+            if (p) lista.push({ tipo: 'onibus', id: m.v.id, servico: m.v.servico, lon: p[0], lat: p[1], v: m.v.v, rumo: m.v.rumo });
           }
         }
         clicaveis.current.onibus = lista;
         const a = alvoRef.current;
-        const trA = a?.tipo === 'onibus' ? trilhaDe(a.id) : undefined;
-        const escolhido = trA ? posicaoEm(trA, t) : null;
+        const escolhido = a?.tipo === 'onibus' ? lista.find((o) => o.id === a.id) : undefined;
         for (const n of ['realce', 'onibus-borda', 'onibus']) c.remover(n);
         if (escolhido) c.pontos('realce', 'lon,lat', [`${escolhido.lon},${escolhido.lat}`], { 'circle-color': '#12BBEF', 'circle-radius': 13 });
         c.pontos('onibus-borda', 'lon,lat', lista.map((o) => `${o.lon},${o.lat}`), { 'circle-color': '#ffffff', 'circle-radius': 7.5 });
@@ -382,8 +458,7 @@ export function MapStage({
         );
 
         const seg = seguindoRef.current;
-        const trS = seg ? trilhaDe(seg) : undefined;
-        const sv = trS ? posicaoEm(trS, t) : null;
+        const sv = seg ? lista.find((o) => o.id === seg) : undefined;
         if (sv) {
           if (rumoCam === null) rumoCam = sv.rumo;
           if (sv.v > 2) {
@@ -396,18 +471,17 @@ export function MapStage({
 
       if (agora - ultFrota > 800) {
         ultFrota = agora;
-        const frota = dados.current.frota;
         const lista: (Alvo & { tipo: 'onibus' })[] = [];
-        if (e.camadas.frota && frota) {
+        if (e.camadas.frota && e.modo !== 'rota') {
           let soma = 0, movendo = 0;
-          const fora = e.camadas.onibus ? new Set(e.linhas) : new Set<string>();
-          for (const tr of frota) {
-            const p = posicaoEm(tr, t);
+          const fora = new Set(clicaveis.current.onibus.map((o) => o.id));
+          for (const m of frota.current.values()) {
+            const p = posMovel(m, agora, FROTA_MS);
             if (!p) continue;
-            if (p.v > 0) { soma += p.v; movendo++; }
-            if (!fora.has(tr.servico)) lista.push({ tipo: 'onibus', id: tr.id, servico: tr.servico, ...p });
+            if (m.v.v > 0) { soma += m.v.v; movendo++; }
+            if (!fora.has(m.v.id)) lista.push({ tipo: 'onibus', id: m.v.id, servico: m.v.servico, lon: p[0], lat: p[1], v: m.v.v, rumo: m.v.rumo });
           }
-          ativosFrota = lista.length + (e.camadas.onibus ? clicaveis.current.onibus.length : 0);
+          ativosFrota = frota.current.size;
           velFrota = movendo ? soma / movendo : null;
         }
         clicaveis.current.frota = lista;
@@ -419,12 +493,12 @@ export function MapStage({
         );
       }
 
-      if (agora - ultQuadro > 330) {
+      if (agora - ultQuadro > 1000) {
         ultQuadro = agora;
         const on = clicaveis.current.onibus as (Alvo & { tipo: 'onibus' })[];
         const mov = on.filter((o) => o.v > 0);
         setQuadro({
-          t,
+          agora: Date.now() / 1000,
           ativosSel: on.length,
           velSel: mov.length ? mov.reduce((s, o) => s + o.v, 0) / mov.length : null,
           ativosFrota,
@@ -439,7 +513,7 @@ export function MapStage({
     };
     raf = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(raf);
-  }, [pronto, duracao, cores]);
+  }, [pronto, cores]);
 
   // ---- clique e hover -------------------------------------------------------
   const acharAlvo = (x: number, y: number): Alvo | null => {
@@ -472,12 +546,78 @@ export function MapStage({
     if (canvas) canvas.style.cursor = x >= 0 && acharAlvo(x, y) ? 'pointer' : '';
   };
 
+  // Ponto clicado: próximas chegadas previstas pelo modelo sobre o GPS ao vivo.
+  useEffect(() => {
+    if (alvo?.tipo !== 'ponto') {
+      setChegadasAlvo(null);
+      return;
+    }
+    let vivo = true;
+    setChegadasAlvo(null);
+    aoVivo.chegadas(alvo.id).then((r) => vivo && setChegadasAlvo(r.chegadas)).catch(() => vivo && setChegadasAlvo([]));
+    return () => {
+      vivo = false;
+    };
+  }, [alvo?.tipo === 'ponto' ? alvo.id : null]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- modo Rota --------------------------------------------------------------
+  const resolverLugar = useCallback(async (texto: string, papel: 'origem' | 'destino'): Promise<Lugar> => {
+    if (papel === 'origem' && texto.trim() === MINHA_LOCAL) {
+      const pos = await new Promise<Lugar | null>((ok) => {
+        if (!navigator.geolocation) return ok(null);
+        navigator.geolocation.getCurrentPosition(
+          (p) => ok({ nome: MINHA_LOCAL, lat: p.coords.latitude, lon: p.coords.longitude }),
+          () => ok(null),
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
+        );
+      });
+      if (pos) return pos;
+      if (casa) return { nome: 'Minha casa', ...casa };
+      throw new Error('Não foi possível obter sua localização. Digite o endereço de origem.');
+    }
+    const r = await aoVivo.geocodificar(texto);
+    if (!r.length) throw new Error(`Endereço não encontrado: ${texto}`);
+    return r[0];
+  }, [casa?.lat, casa?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const planejar = useCallback(async (enquadrarMapa = true) => {
+    const r = rotaRef.current;
+    if (!r.destinoTexto.trim()) return;
+    setRota((x) => ({ ...x, carregando: true, erro: null }));
+    try {
+      const origem = r.origem && r.origem.nome === r.origemTexto ? r.origem : await resolverLugar(r.origemTexto, 'origem');
+      const destino = r.destino && r.destino.nome === r.destinoTexto ? r.destino : await resolverLugar(r.destinoTexto, 'destino');
+      const plano = await aoVivo.rotas(origem, destino);
+      setRota((x) => ({ ...x, origem, destino: { ...destino, nome: x.destinoTexto }, plano, escolhida: enquadrarMapa ? 0 : Math.min(x.escolhida, Math.max(0, plano.opcoes.length - 1)), carregando: false, erro: plano.opcoes.length ? null : plano.aviso ?? 'Nenhuma opção de ônibus encontrada para esse trajeto agora.' }));
+      const c = ctl.current;
+      const o = plano.opcoes[0];
+      if (c && enquadrarMapa && o) {
+        const [w, h] = c.tamanho();
+        const coords: [number, number][] = [[origem.lon, origem.lat], [destino.lon, destino.lat], ...o.pernas.flatMap((p) => p.coords)];
+        const cam = enquadrar(coords, w, h);
+        setSeguindo(null);
+        c.easeTo({ ...cam, pitch: 0, bearing: 0 }, 1400);
+      }
+    } catch (e) {
+      setRota((x) => ({ ...x, carregando: false, erro: String((e as Error).message ?? e) }));
+    }
+  }, [resolverLugar]);
+  const rotaRef = useRef(rota);
+  rotaRef.current = rota;
+
+  // A rota se atualiza com o GPS a cada minuto.
+  useEffect(() => {
+    if (!modoRota || !rota.plano) return;
+    const id = setInterval(() => planejar(false), 60_000);
+    return () => clearInterval(id);
+  }, [modoRota, rota.plano !== null, planejar]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---- o que as outras páginas pedem ----------------------------------------
   useEffect(() => {
     acoes.current = {
       focarLinha: async (servico) => {
-        setEstado((e) => ({ ...e, linhas: e.linhas.includes(servico) ? e.linhas : [...e.linhas, servico], camadas: { ...e.camadas, linhas: true, onibus: true } }));
-        const l = dados.current.linhas.get(servico) ?? (await api.linha(servico));
+        setEstado((e) => ({ ...e, modo: 'linhas', linhas: e.linhas.includes(servico) ? e.linhas : [...e.linhas, servico], camadas: { ...e.camadas, linhas: true, onibus: true } }));
+        const l = linhasGtfs.current.get(servico) ?? (await api.linha(servico));
         const c = ctl.current;
         if (!c) return;
         const [w, h] = c.tamanho();
@@ -485,21 +625,19 @@ export function MapStage({
         setSeguindo(null);
         c.easeTo({ ...alvoCam, pitch: 0, bearing: 0 }, 1400);
       },
-      irPara: (lon, lat, zoom, t) => {
-        if (t !== undefined) simT.current = Math.max(0, Math.min(duracao - 1, t));
+      irPara: (lon, lat, zoom) => {
         setSeguindo(null);
         ctl.current?.flyTo(lon, lat, zoom, 1800);
       },
     };
-  }, [acoes, setEstado, duracao]);
+  }, [acoes, setEstado]);
 
   // ---- indicadores ----------------------------------------------------------
-  const t = quadro.t;
-  const proximoMeuPonto = meuPonto ? proximasChegadas(meuPonto.p.id, t, 1)[0] : undefined;
-  const linhaRef = estado.linhas.map((s) => cores.get(s)).find((l) => l?.ind.intervalo_min != null);
-  const eventosAteAgora = eventos.filter((ev) => estado.linhas.includes(ev.servico) && ev.t <= t);
-  const comboios = eventosAteAgora.filter((ev) => ev.tipo === 'comboio').length;
   const k = estado.kpis;
+  const agora = quadro.agora;
+  const primeira = opcao?.pernas[0];
+  const vivoRota = primeira?.proximos_onibus.find((b) => b.chegada >= agora - 30);
+  const esperaRota = primeira ? Math.max(0, (vivoRota ? vivoRota.chegada : primeira.embarque_previsto) - agora) : null;
 
   return (
     <div className="mapa" style={visivel ? undefined : { visibility: 'hidden' }}>
@@ -514,7 +652,7 @@ export function MapStage({
         <div className="carregando" role="status">
           <div>
             <strong>{erro ? 'O mapa não pôde iniciar' : 'Carregando o mapa'}</strong>
-            <p>{erro ?? 'Motor gpui-maps (Rust/wasm) e os dados da SMTR…'}</p>
+            <p>{erro ?? 'Motor gpui-maps (Rust/wasm) e o GPS ao vivo da SMTR…'}</p>
           </div>
         </div>
       )}
@@ -522,27 +660,44 @@ export function MapStage({
       {pronto && (
         <>
           <div className="kpis" aria-live="off">
-            {k.frota && estado.camadas.frota && (
-              <div className="kpi kpi--navy"><span>Frota em operação</span><strong>{quadro.ativosFrota.toLocaleString('pt-BR')}</strong><em>veículos com GPS agora</em></div>
-            )}
-            {k.ativos && (
-              <div className="kpi"><span>{sessao.papel === 'cliente' ? 'Ônibus das suas linhas' : 'Ônibus nas linhas'}</span><strong>{quadro.ativosSel}</strong><em>{estado.linhas.length} linha{estado.linhas.length === 1 ? '' : 's'} acompanhada{estado.linhas.length === 1 ? '' : 's'}</em></div>
-            )}
-            {k.velocidade && (
-              <div className="kpi kpi--verde"><span>Velocidade média</span><strong>{(estado.camadas.frota && k.frota ? quadro.velFrota : quadro.velSel)?.toFixed(0) ?? '—'}<small>km/h</small></strong><em>veículos em movimento</em></div>
-            )}
-            {k.proximo && meuPonto && (
-              <div className="kpi kpi--ciano">
-                <span>Próximo no seu ponto</span>
-                <strong>{proximoMeuPonto ? (proximoMeuPonto.em < 60 ? 'agora' : Math.round(proximoMeuPonto.em / 60)) : '—'}{proximoMeuPonto && proximoMeuPonto.em >= 60 && <small>min</small>}</strong>
-                <em>{proximoMeuPonto ? `linha ${proximoMeuPonto.servico} · ` : ''}{meuPonto.p.nome}</em>
-              </div>
-            )}
-            {k.intervalo && linhaRef && (
-              <div className="kpi"><span>Intervalo mediano</span><strong>{linhaRef.ind.intervalo_min!.toLocaleString('pt-BR')}<small>min</small></strong><em>linha {linhaRef.servico} · maior {linhaRef.ind.maior_intervalo_min?.toLocaleString('pt-BR')} min</em></div>
-            )}
-            {k.eventos && (
-              <div className={`kpi ${eventosAteAgora.length ? 'kpi--alerta' : ''}`}><span>Eventos até agora</span><strong>{eventosAteAgora.length}</strong><em>{comboios} comboio{comboios === 1 ? '' : 's'} · {eventosAteAgora.length - comboios} buraco{eventosAteAgora.length - comboios === 1 ? '' : 's'}</em></div>
+            {modoRota ? (
+              <>
+                <div className="kpi kpi--ciano kpi--destaque">
+                  <span>Próximo ônibus para o destino</span>
+                  <strong>
+                    {esperaRota == null ? '—' : esperaRota < 60 ? 'agora' : Math.round(esperaRota / 60)}
+                    {esperaRota != null && esperaRota >= 60 && <small>min</small>}
+                  </strong>
+                  <em>
+                    {primeira
+                      ? `linha ${primeira.linha} · ${primeira.embarque_ponto} · ${vivoRota ? 'GPS ao vivo' : 'pelo intervalo programado'}`
+                      : rota.carregando ? 'calculando…' : 'escolha origem e destino'}
+                  </em>
+                </div>
+                {opcao && (
+                  <div className="kpi kpi--verde"><span>Chegada ao destino</span><strong>{horaRio(opcao.chegada_destino)}</strong><em>{Math.round(opcao.duracao_min)} min · {opcao.baldeacoes ? `${opcao.baldeacoes} baldeação` : 'sem baldeação'}</em></div>
+                )}
+                {opcao && <div className="kpi"><span>Ônibus da rota agora</span><strong>{quadro.ativosSel}</strong><em>linha{linhasVisiveis.length > 1 ? 's' : ''} {linhasVisiveis.join(' + ')}</em></div>}
+              </>
+            ) : (
+              <>
+                {k.frota && estado.camadas.frota && (
+                  <div className="kpi kpi--navy"><span>Frota em operação</span><strong>{quadro.ativosFrota.toLocaleString('pt-BR')}</strong><em>veículos com GPS agora</em></div>
+                )}
+                {k.ativos && (
+                  <div className="kpi"><span>{sessao.papel === 'cliente' ? 'Ônibus das suas linhas' : 'Ônibus nas linhas'}</span><strong>{quadro.ativosSel}</strong><em>{estado.linhas.length} linha{estado.linhas.length === 1 ? '' : 's'} acompanhada{estado.linhas.length === 1 ? '' : 's'}</em></div>
+                )}
+                {k.velocidade && (
+                  <div className="kpi kpi--verde"><span>Velocidade média</span><strong>{(estado.camadas.frota && k.frota ? quadro.velFrota : quadro.velSel)?.toFixed(0) ?? '—'}<small>km/h</small></strong><em>veículos em movimento</em></div>
+                )}
+                {k.proximo && meuPonto && (
+                  <div className="kpi kpi--ciano">
+                    <span>Próximo no seu ponto</span>
+                    <strong>{proximoMeuPonto ? (proximoMeuPonto.em_s < 60 ? 'agora' : Math.round(proximoMeuPonto.em_s / 60)) : '—'}{proximoMeuPonto && proximoMeuPonto.em_s >= 60 && <small>min</small>}</strong>
+                    <em>{proximoMeuPonto ? `linha ${proximoMeuPonto.servico} · ` : ''}{meuPonto.p.nome}</em>
+                  </div>
+                )}
+              </>
             )}
           </div>
 
@@ -554,21 +709,52 @@ export function MapStage({
             <button onClick={() => ctl.current?.easeTo({ bearing: 0, pitch: 0 }, 600)} aria-label="Norte para cima"><Navigation size={18} /></button>
           </div>
 
-          <div className="relogio">
-            <button onClick={() => setEstado((e) => ({ ...e, tocando: !e.tocando }))} aria-label={estado.tocando ? 'Pausar' : 'Continuar'}>
-              {estado.tocando ? <Pause size={18} /> : <Play size={18} />}
-            </button>
-            <div className="hora">{hora(meta, t)}<small>sáb 21/11 · replay GPS</small></div>
-            <input
-              type="range" min={0} max={duracao - 1} value={Math.floor(t)} aria-label="Instante do replay"
-              onChange={(e) => { simT.current = Number(e.target.value); setQuadro((q) => ({ ...q, t: simT.current })); }}
-            />
-            <div className="vel" role="group" aria-label="Velocidade do replay">
-              {VELOCIDADES.map((v) => (
-                <button key={v} aria-pressed={estado.vel === v} onClick={() => setEstado((e) => ({ ...e, vel: v, tocando: true }))}>{v}×</button>
-              ))}
+          <div className="relogio modo-mapa">
+            <div className="segmentos segmentos--escuro" role="group" aria-label="Modo do mapa">
+              <button aria-pressed={!modoRota} onClick={() => setEstado((e) => ({ ...e, modo: 'linhas' }))}><BusFront size={15} /> Linhas ao vivo</button>
+              <button aria-pressed={modoRota} onClick={() => setEstado((e) => ({ ...e, modo: 'rota' }))}><RouteIcon size={15} /> Origem → destino</button>
+            </div>
+            <div className="hora">
+              {horaRio(agora)}
+              <small>{gpsAt ? `GPS ao vivo · SMTR · ${Math.max(0, Math.round(agora - gpsAt))} s` : 'GPS ao vivo · SMTR'}</small>
             </div>
           </div>
+
+          {modoRota && (
+            <form className="rota-form" onSubmit={(ev) => { ev.preventDefault(); planejar(true); }}>
+              <label>
+                <span><MapPin size={14} /> Origem</span>
+                <input value={rota.origemTexto} onChange={(ev) => setRota((x) => ({ ...x, origemTexto: ev.target.value }))} placeholder="Endereço de origem" />
+              </label>
+              <label>
+                <span><MapPin size={14} /> Destino</span>
+                <input value={rota.destinoTexto} onChange={(ev) => setRota((x) => ({ ...x, destinoTexto: ev.target.value }))} placeholder="Para onde você vai?" autoFocus />
+              </label>
+              <button className="rio-btn rio-btn--primary rio-btn--pequeno rio-btn--bloco" disabled={rota.carregando || !rota.destinoTexto.trim()}>
+                {rota.carregando ? <Loader2 size={15} className="gira" /> : <Search size={15} />} Ver rota
+              </button>
+              {rota.erro && <p className="rota-erro">{rota.erro}</p>}
+              {rota.plano && rota.plano.opcoes.length > 0 && (
+                <ol className="rota-opcoes">
+                  {rota.plano.opcoes.map((o, i) => (
+                    <li key={i}>
+                      <button type="button" aria-pressed={i === rota.escolhida} onClick={() => setRota((x) => ({ ...x, escolhida: i }))}>
+                        <span className="rota-linhas">
+                          {o.pernas.map((p, j) => (
+                            <Selo key={j} servico={p.linha} cor={cores.get(p.linha)?.cor ?? '#00508A'} corTexto={cores.get(p.linha)?.cor_texto} />
+                          ))}
+                        </span>
+                        <span className="rota-info">
+                          <b>{horaRio(o.chegada_destino)}</b> · {Math.round(o.duracao_min)} min
+                          <small><Footprints size={12} /> {Math.round(o.pernas[0].caminhada_ate_ponto_min)} min até {o.pernas[0].embarque_ponto}</small>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </form>
+          )}
 
           {alvo && (
             <div className="detalhe" role="dialog" aria-label="Detalhe">
@@ -598,16 +784,17 @@ export function MapStage({
                   </>
                 ) : (
                   <>
-                    <div className="rotulo" style={{ marginBottom: 4 }}>Próximas chegadas</div>
-                    {proximasChegadas(alvo.id, t).map((c, i) => (
+                    <div className="rotulo" style={{ marginBottom: 4 }}>Próximos ônibus (previsão)</div>
+                    {chegadasAlvo === null && <p className="vazio">Calculando…</p>}
+                    {chegadasAlvo?.map((c, i) => (
                       <div className="chegada" key={i}>
                         <Selo servico={c.servico} cor={cores.get(c.servico)?.cor ?? '#00508A'} corTexto={cores.get(c.servico)?.cor_texto} />
                         <span>{c.veiculo}</span>
-                        <b>{c.em < 60 ? 'agora' : `${Math.round(c.em / 60)} min`}</b>
+                        <b>{minutos(c.em_s)}</b>
                       </div>
                     ))}
-                    {proximasChegadas(alvo.id, t, 1).length === 0 && <p className="vazio">Sem chegada observada daqui até o fim da janela.</p>}
-                    <p className="aviso-poc">Linhas: {alvo.servicos.join(', ')} · chegadas observadas no GPS (replay).</p>
+                    {chegadasAlvo?.length === 0 && <p className="vazio">Nenhum ônibus com GPS vindo para este ponto agora.</p>}
+                    <p className="aviso-poc">Previsão do modelo de chegada sobre o GPS ao vivo da SMTR.</p>
                   </>
                 )}
               </div>

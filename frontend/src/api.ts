@@ -106,6 +106,46 @@ function decodificar(lista: VeiculoBruto[]): Trilha[] {
   });
 }
 
+/** Ônibus ao vivo (GPS da SMTR via backend). `t` em segundos epoch. */
+export type Vivo = { id: string; servico: string; lon: number; lat: number; v: number; rumo: number; t: number };
+export type ChegadaVivo = { servico: string; veiculo: string; chegada: number; em_s: number };
+export type Perna = {
+  linha: string; nome: string; sentido: string; shape_id: string;
+  embarque_ponto: string; embarque_stop_id: string; embarque_lat: number; embarque_lon: number;
+  desembarque_ponto: string; desembarque_stop_id: string; desembarque_lat: number; desembarque_lon: number;
+  paradas: number; caminhada_ate_ponto_min: number; coords: [number, number][];
+  proximos_onibus: { veiculo: string; chegada: number; em_min: number }[];
+  intervalo_programado_min: number | null; origem_da_espera: 'ao_vivo' | 'programado' | 'sem_servico';
+  embarque_previsto: number; chegada_prevista: number;
+};
+export type Opcao = { pernas: Perna[]; baldeacoes: number; caminhada_final_min: number; chegada_destino: number; duracao_min: number; precisao: string };
+export type Planejamento = { instante: number; opcoes: Opcao[]; aviso?: string };
+export type Lugar = { nome: string; lat: number; lon: number };
+
+async function getJson<T>(url: string): Promise<T> {
+  const r = await fetch(url, { cache: 'no-store' });
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  return r.json() as Promise<T>;
+}
+
+export const aoVivo = {
+  veiculos: (linhas?: string[]) =>
+    getJson<{ instante: number; veiculos: Vivo[] }>(`/api/aovivo/veiculos${linhas ? `?linhas=${encodeURIComponent(linhas.join(','))}` : ''}`),
+  chegadas: (stopId: string, linhas?: string[]) =>
+    getJson<{ instante: number; chegadas: ChegadaVivo[] }>(`/api/aovivo/ponto/${encodeURIComponent(stopId)}${linhas?.length ? `?linhas=${encodeURIComponent(linhas.join(','))}` : ''}`),
+  rotas: (a: { lat: number; lon: number }, b: { lat: number; lon: number }) =>
+    getJson<Planejamento>(`/api/rotas?lat_a=${a.lat}&lon_a=${a.lon}&lat_b=${b.lat}&lon_b=${b.lon}`),
+  geocodificar: (endereco: string) => getJson<Lugar[]>(`/api/geocodificar?endereco=${encodeURIComponent(endereco)}`),
+};
+
+/** Epoch (s) → "14h32" no horário do Rio. */
+export function horaRio(t: number): string {
+  const s = Math.floor(t) - 3 * 3600;
+  const hh = Math.floor(((s % 86400) + 86400) % 86400 / 3600);
+  const mm = Math.floor((s % 3600) / 60);
+  return `${String(hh).padStart(2, '0')}h${String(mm).padStart(2, '0')}`;
+}
+
 export const api = {
   meta: () => get<Meta>('/meta'),
   linhas: () => get<LinhaResumo[]>('/linhas'),

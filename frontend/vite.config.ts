@@ -19,6 +19,7 @@ const proxy = {
   '/api/geocodificar': backend,
   '/api/usuarios': backend,
   '/api/saude': backend,
+  '/api/aovivo': backend,
   '/whatsapp': backend,
   '/api': mapa,
   '/engine': mapa,

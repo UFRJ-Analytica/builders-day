@@ -84,8 +84,8 @@ export function AppShell() {
                   meta={base.meta} eventos={base.eventos} resumo={base.resumo} minhas={estado.linhas}
                   verNoMapa={(e) => {
                     nav('/app/mapa');
-                    setEstado((a) => ({ ...a, linhas: a.linhas.includes(e.servico) ? a.linhas : [...a.linhas, e.servico], tocando: true, vel: 10 }));
-                    acoes.current?.irPara(e.lon, e.lat, 15.2, e.t - 90);
+                    setEstado((a) => ({ ...a, modo: 'linhas', linhas: a.linhas.includes(e.servico) ? a.linhas : [...a.linhas, e.servico] }));
+                    acoes.current?.irPara(e.lon, e.lat, 15.2);
                   }}
                 />
               )}
