@@ -43,7 +43,7 @@ export function Bubble({ message, perspective }: { message: Message; perspective
   if (body.kind === "aviso") {
     return (
       <li className="wa-notice">
-        <p>{body.text}</p>
+        <p>{comLinks(body.text)}</p>
       </li>
     );
   }
@@ -57,7 +57,7 @@ export function Bubble({ message, perspective }: { message: Message; perspective
           </p>
         ) : null}
 
-        {body.kind === "texto" || body.kind === "template" ? <p className="wa-text">{body.text}</p> : null}
+        {body.kind === "texto" || body.kind === "template" ? <p className="wa-text">{comLinks(body.text)}</p> : null}
 
         {body.kind === "condicoes" ? (
           <div className="wa-card">
@@ -102,5 +102,13 @@ export function Bubble({ message, perspective }: { message: Message; perspective
         </span>
       </div>
     </li>
+  );
+}
+
+/** Transforma URLs do texto em links clicáveis (ex.: o link do mapa no fim de um plano de viagem). */
+function comLinks(texto: string) {
+  const partes = texto.split(/(https?:\/\/[^\s]+)/g);
+  return partes.map((p, i) =>
+    /^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer" style={{ color: "#027EB5", wordBreak: "break-all" }}>{p}</a> : p,
   );
 }

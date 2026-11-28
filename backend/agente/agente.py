@@ -170,6 +170,7 @@ class Agente:
             return {"eventos": res[:8]}
 
         def planejar_viagem(lat_origem, lon_origem, lat_destino, lon_destino, horario_partida=None, linhas_preferidas=None):
+            self._ultima_viagem[uid] = (lat_origem, lon_origem, lat_destino, lon_destino)
             inst = dt.datetime.fromisoformat(horario_partida).timestamp() if horario_partida else None
             pref = linhas_preferidas or u["perfil"].get("linhas_preferidas")
             raio = min(int(u["perfil"].get("caminhada_maxima_m") or 3000), 3000)
@@ -268,7 +269,17 @@ class Agente:
             f"Te aviso perto da hora de sair e imediatamente se o CCO homologar algum desvio ou atraso."
         )
 
+    def _link_mapa(self, uid):
+        """Link do mapa interativo já no modo origem → destino com a viagem planejada nesta resposta."""
+        v = self._ultima_viagem.pop(uid, None)
+        if not v: return ""
+        base = os.environ.get("APP_URL", "http://localhost:8080").rstrip("/")
+        url = f"{base}/app/mapa?modo=rota&de={v[0]:.6f},{v[1]:.6f}&para={v[2]:.6f},{v[3]:.6f}"
+        return "\n\nVisualize sua viagem no mapa interativo do aplicativo: " + url
+
     def responde(self, uid, mensagem, lat=None, lon=None):
+        if not hasattr(self, "_ultima_viagem"): self._ultima_viagem = {}
+        self._ultima_viagem.pop(uid, None)
         with self.trava:
             u = self.usuario(uid)
             if self.modo_mock or self.llm is None:
@@ -292,6 +303,7 @@ class Agente:
             msgs = [{"role": "system", "content": PROMPT + "\n" + contexto}] + u["historico"][-MAX_HISTORICO:]
             msgs.append({"role": "user", "content": mensagem})
             texto, completas = executa_com_ferramentas(self.llm, msgs, FERRAMENTAS, self._funcoes(uid))
+            texto += self._link_mapa(uid)  # todo plano de viagem termina com o link do mapa
             # guarda só usuário e respostas finais do assistente, para o histórico não crescer com resultados de ferramentas
             u["historico"] += [{"role": "user", "content": mensagem}, {"role": "assistant", "content": texto}]
             u["historico"] = u["historico"][-MAX_HISTORICO:]

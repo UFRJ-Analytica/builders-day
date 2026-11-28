@@ -672,6 +672,25 @@ export function MapStage({
   const rotaRef = useRef(rota);
   rotaRef.current = rota;
 
+  // Link do WhatsApp: /app/mapa?modo=rota&de=lat,lon&para=lat,lon abre a viagem já desenhada.
+  const doLink = useRef(false);
+  useEffect(() => {
+    if (!pronto || doLink.current) return;
+    const q = new URLSearchParams(location.search);
+    const ponto = (v: string | null) => {
+      const [la, lo] = (v ?? '').split(',').map(Number);
+      return Number.isFinite(la) && Number.isFinite(lo) && la && lo ? { lat: la, lon: lo } : null;
+    };
+    const de = ponto(q.get('de')), para = ponto(q.get('para'));
+    if (q.get('modo') !== 'rota' || !de || !para) return;
+    doLink.current = true;
+    const origem = { nome: 'Origem da conversa', ...de }, destino = { nome: 'Destino da conversa', ...para };
+    setEstado((e) => ({ ...e, modo: 'rota' }));
+    setRota((x) => ({ ...x, origemTexto: origem.nome, destinoTexto: destino.nome, origem, destino }));
+    rotaRef.current = { ...rotaRef.current, origemTexto: origem.nome, destinoTexto: destino.nome, origem, destino };
+    void planejar(true);
+  }, [pronto, planejar, setEstado]);
+
   // A rota se atualiza com o GPS a cada minuto.
   useEffect(() => {
     if (!modoRota || !rota.plano) return;
