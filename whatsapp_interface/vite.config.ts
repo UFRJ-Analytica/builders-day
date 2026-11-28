@@ -10,10 +10,20 @@ const LOOPBACK = /^http:\/\/(127\.0\.0\.1|localhost):(\d{4,5})$/;
 const PORT = 5190;
 
 export default defineConfig(({ mode }) => {
-  const target = loadEnv(mode, ".", "").MOBILIDADE_API_TARGET ?? "http://127.0.0.1:8000";
+  const env = loadEnv(mode, ".", "");
+  const target = env.MOBILIDADE_API_TARGET ?? "http://127.0.0.1:8000";
   if (!LOOPBACK.test(target)) throw new Error(`Proxy permitido somente para loopback; recebido ${target}`);
+  // Produção (`npm run start` no Railway): `vite preview` repassa /api ao
+  // backend FastAPI pela rede privada. A regra de loopback acima vale só para
+  // o servidor de desenvolvimento.
+  const backend = env.BACKEND_URL ?? "http://127.0.0.1:8000";
   return {
     base: "./",
+    preview: {
+      host: true,
+      allowedHosts: true,
+      proxy: { "/api/": { target: backend, changeOrigin: true } },
+    },
     plugins: [react()],
     server: {
       port: PORT,
