@@ -32,3 +32,15 @@ A pasta de dados do desafio é configurada por `MOBILIDADE_DIR` (ver `previsao/c
 | **Total** | **4193** | **79,0%** | ~41% |
 
 Fonte dos dados: SMTR, Prefeitura do Rio de Janeiro.
+
+## Modelo conversacional (OpenRouter + DeepSeek)
+
+`agente/llm.py` faz as requisições ao OpenRouter no formato de chat completions, com suporte a ferramentas.
+
+```bash
+cp .env.example .env          # preencha OPENROUTER_API_KEY
+python -m agente.llm "Olá"     # teste rápido
+```
+
+`executa_com_ferramentas(llm, mensagens, ferramentas, funcoes)` roda o laço do agente:
+o modelo pede uma ferramenta, o backend executa a função Python e devolve o resultado, até a resposta final.
