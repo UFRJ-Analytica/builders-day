@@ -5,8 +5,10 @@ Custo de cada opção = caminhada até o ponto + espera + tempo típico de viage
 A espera vem dos ônibus ao vivo (modelo de chegada) ou, sem ônibus visível,
 de metade do intervalo programado no GTFS.
 """
-import datetime as dt, time
+import datetime as dt, math, time
 import numpy as np
+
+from .gtfs import KX, KY, LAT0
 
 from .modelo import Preditor, dentro_da_janela_de_treino
 
@@ -60,6 +62,42 @@ class Planejador:
             if p >= d[idx] - 10: continue
             out.append((vid, max(T, t1 + fat.get(s, 1.0) * self.pred.tempo_ate(s, p, idx))))
         return sorted(out, key=lambda x: x[1])[:n]
+
+    def trecho_lonlat(self, shape, i, j, passo_m=15):
+        """Pedaço do traçado entre os pontos i e j, como [[lon, lat], ...] (para desenhar no mapa)."""
+        x, y, d = self.rede.shapes[shape]; dp = self.rede.dist_pontos[shape]
+        a, b = dp[i], dp[j]
+        m = (d >= a) & (d <= b)
+        xs = np.concatenate([[np.interp(a, d, x)], x[m], [np.interp(b, d, x)]])
+        ys = np.concatenate([[np.interp(a, d, y)], y[m], [np.interp(b, d, y)]])
+        lon = xs / KX - 43.2; lat = ys / KY + LAT0
+        return [[round(float(o), 6), round(float(t), 6)] for o, t in zip(lon, lat)]
+
+    def chegadas_no_ponto(self, stop_id, linhas=None, n=6):
+        """Próximos ônibus (ao vivo, pelo modelo) que passam no ponto, de todas as linhas ou das escolhidas."""
+        T = self.estado()[0]; out = []
+        for s, i in self.ex.stop_shapes.get(stop_id, ()):
+            serv = self.ex.linha.get(s, ("",))[0]
+            if linhas and serv not in linhas: continue
+            for v, a in self.proximos_onibus(s, i, 3):
+                out.append(dict(servico=serv, veiculo=v, chegada=float(a), em_s=round(float(a - T))))
+        return sorted(out, key=lambda c: c["chegada"])[:n]
+
+    def veiculos(self, linhas=None):
+        """Última posição de cada ônibus ao vivo: id, linha, lon, lat, velocidade (km/h) e rumo."""
+        regs = self.fonte.instantaneo(); T = self.fonte.agora(); out = []
+        for vid, r in regs.items():
+            if not r or T - r[-1][0] > 600: continue
+            t1, la, lo, s, _, serv = r[-1]
+            if linhas and serv not in linhas: continue
+            v, rumo = self.fonte.movimento.get(vid, (-1, 0.0))
+            if v < 0 and len(r) >= 2:
+                t0, la0, lo0 = r[-2][0], r[-2][1], r[-2][2]
+                dx = (lo - lo0) * 111320 * math.cos(math.radians(la)); dy = (la - la0) * 110540
+                if t1 > t0: v = round(math.hypot(dx, dy) / (t1 - t0) * 3.6)
+                if dx or dy: rumo = math.degrees(math.atan2(dx, dy))
+            out.append(dict(id=vid, servico=serv, lon=round(lo, 6), lat=round(la, 6), v=min(v, 90), rumo=round(rumo), t=t1))
+        return out
 
     def intervalo(self, shape, T):
         l = dt.datetime.fromtimestamp(T, FUSO_RIO)
@@ -165,6 +203,8 @@ class Planejador:
                 linha=info[0], nome=info[1], sentido=info[2], shape_id=s,
                 embarque_ponto=pts[i][2], embarque_stop_id=pts[i][1], embarque_lat=self.rede.stops[pts[i][1]][1], embarque_lon=self.rede.stops[pts[i][1]][2],
                 desembarque_ponto=pts[j][2], desembarque_stop_id=pts[j][1], paradas=j - i,
+                desembarque_lat=self.rede.stops[pts[j][1]][1], desembarque_lon=self.rede.stops[pts[j][1]][2],
+                coords=self.trecho_lonlat(s, i, j),
                 caminhada_ate_ponto_min=round(c["caminhada"][n] / 60, 1),
                 proximos_onibus=[dict(veiculo=v, chegada=float(a), em_min=round(float(a - T) / 60, 1)) for v, a in prox[:3]],
                 intervalo_programado_min=round(h / 60, 1) if h else None,

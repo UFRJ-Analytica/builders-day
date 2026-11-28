@@ -250,3 +250,24 @@ a:hover { text-decoration: underline; }
 
 @media (max-width: 1100px) { .painel { width: 290px; } .lateral { width: 72px; } .lateral nav a span, .lateral__sair span, .lateral__sec, .lateral__usuario div, .lateral__marca .rio-marca small { display: none; } .lateral__marca { padding: 14px 8px; } .lateral__marca .rio-marca strong { font-size: 22px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---- mapa ao vivo: modos e rota ---- */
+.modo-mapa { gap: 14px; }
+.segmentos--escuro { display: flex; gap: 4px; }
+.segmentos--escuro button { width: auto !important; padding: 0 12px; display: inline-flex !important; align-items: center; gap: 6px; font: 700 13px/1 var(--rio-font); white-space: nowrap; }
+.segmentos--escuro button[aria-pressed="true"] { background: #12BBEF !important; color: #0b1220; }
+.kpi--destaque { min-width: 260px; }
+.kpi--destaque strong { font-size: 30px; line-height: 34px; }
+.rota-form { position: absolute; left: 14px; top: 92px; width: 320px; max-height: calc(100% - 200px); overflow: auto; background: rgba(255,255,255,.97); border-radius: 4px; box-shadow: var(--sombra); padding: 12px; z-index: 3; display: flex; flex-direction: column; gap: 8px; }
+.rota-form label { display: flex; flex-direction: column; gap: 3px; }
+.rota-form label span { display: flex; align-items: center; gap: 4px; font: 700 11px/1 var(--rio-font); text-transform: uppercase; letter-spacing: .4px; color: var(--rio-text-footer); }
+.rota-form input { border: 1px solid #c9ced6; border-radius: 3px; padding: 8px 10px; font: 500 14px/1.2 var(--rio-font); }
+.rota-erro { color: #D93A2B; font: 600 12px/1.4 var(--rio-font); margin: 0; }
+.rota-opcoes { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rota-opcoes button { width: 100%; text-align: left; display: flex; gap: 10px; align-items: center; border: 1px solid #dfe3e8; border-radius: 4px; background: #fff; padding: 8px; cursor: pointer; }
+.rota-opcoes button[aria-pressed="true"] { border-color: #12BBEF; box-shadow: 0 0 0 2px rgba(18,187,239,.25); }
+.rota-linhas { display: flex; gap: 3px; flex-wrap: wrap; min-width: 64px; }
+.rota-info { font: 500 13px/1.3 var(--rio-font); color: var(--rio-navy); }
+.rota-info small { display: flex; align-items: center; gap: 3px; color: var(--rio-muted); font-size: 11px; }
+.gira { animation: gira 1s linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }

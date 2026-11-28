@@ -21,7 +21,11 @@ export type Kpis = {
 
 export type Visao = '2d' | '3d' | 'globo';
 
+/** Linhas: ônibus ao vivo das linhas escolhidas. Rota: origem → destino com a rota desenhada. */
+export type ModoMapa = 'linhas' | 'rota';
+
 export type EstadoMapa = {
+  modo: ModoMapa;
   estilo: EstiloId;
   visao: Visao;
   girar: boolean;
@@ -29,14 +33,12 @@ export type EstadoMapa = {
   corFrota: 'linha' | 'velocidade';
   kpis: Kpis;
   linhas: string[];
-  /** Fator de aceleração do replay. */
-  vel: number;
-  tocando: boolean;
 };
 
 export function estadoInicial(s: Sessao): EstadoMapa {
   const gestor = s.papel === 'gestor';
   return {
+    modo: 'linhas',
     estilo: gestor ? 'escuro' : 'ruas',
     visao: '2d',
     girar: false,
@@ -44,8 +46,6 @@ export function estadoInicial(s: Sessao): EstadoMapa {
     corFrota: gestor ? 'velocidade' : 'linha',
     kpis: { frota: gestor, ativos: true, velocidade: true, proximo: !gestor, intervalo: true, eventos: true },
     linhas: gestor ? ['483', '557', '629', '863', '867'] : s.cliente.linhas,
-    vel: 10,
-    tocando: true,
   };
 }
 

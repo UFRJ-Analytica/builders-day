@@ -91,6 +91,20 @@ def rotas(lat_a: float, lon_a: float, lat_b: float, lon_b: float, horario: str |
     return planejador.planeja(lat_a, lon_a, lat_b, lon_b, instante=inst, linhas_preferidas=linhas.split(",") if linhas else None)
 
 
+@app.get("/api/aovivo/veiculos")
+def aovivo_veiculos(linhas: str | None = None):
+    """Posição atual dos ônibus (GPS ao vivo). `linhas=629,483` filtra; sem filtro, a frota toda."""
+    sel = set(linhas.split(",")) if linhas else None
+    return {"instante": fonte.agora(), "veiculos": planejador.veiculos(sel)}
+
+
+@app.get("/api/aovivo/ponto/{stop_id}")
+def aovivo_ponto(stop_id: str, linhas: str | None = None):
+    """Próximos ônibus previstos no ponto, pelo modelo de chegada sobre o GPS ao vivo."""
+    sel = set(linhas.split(",")) if linhas else None
+    return {"instante": fonte.agora(), "chegadas": planejador.chegadas_no_ponto(stop_id, sel)}
+
+
 @app.get("/api/geocodificar")
 def geocodificar(endereco: str):
     return geocodifica(endereco)
