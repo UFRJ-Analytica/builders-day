@@ -1,0 +1,21 @@
+/* A pele da Prefeitura sobre a página do motor: a página fica só com o
+   mapa, a atribuição (obrigatória) e a marca do motor. Os controles são do
+   app React, do lado de fora do iframe. */
+html, body { background: #eceded !important; }
+#brand, #hud, #debug, #controls, #backsite { display: none !important; }
+#credit { right: 10px !important; bottom: 8px !important; }
+#credit .card { background: rgba(255,255,255,.88) !important; border-color: rgba(0,0,0,.08) !important; }
+#credit-lines p { color: #424242 !important; }
+#swatmark { left: 12px !important; bottom: 10px !important; }
+#boot {
+  background: linear-gradient(135deg, #13335a 0%, #2a688f 55%, #42b9eb 100%) !important;
+}
+#boot .card {
+  background: #fff !important; border: 0 !important; border-radius: 4px !important;
+  color: #13335a; font-family: "Outfit", "Mulish", Arial, sans-serif;
+  box-shadow: 0 18px 60px rgba(0, 20, 50, .35) !important; padding: 22px 30px !important;
+}
+#boot h2 { color: #00508A; font-size: 15px !important; font-weight: 900 !important; text-transform: uppercase; letter-spacing: .3px; }
+#bootstage { color: #424242 !important; }
+#bootbar { background: #e7e7e7 !important; }
+#bootbar i { background: #12BBEF !important; }

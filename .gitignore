@@ -1,0 +1,19 @@
+.vite
+whatsapp_interface/node_modules
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.hermes/
+*.jsonl
+.DS_Store
+frontend/plataforma/dist-demo/
+/infra/*.zip
+# map-sdk (Rust)
+backend/map-sdk/target/
+*.wasm.gz
