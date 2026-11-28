@@ -6,8 +6,11 @@ import react from '@vitejs/plugin-react';
 // desenvolvimento (`vite`) e em produção (`vite preview`, no Railway):
 //   map-sdk (Rust)     /engine e as rotas do mapa em /api
 //   backend (FastAPI)  agente, rotas, geocodificação e /whatsapp
-const mapa = process.env.MAP_SDK_URL ?? 'http://localhost:8080';
-const backend = process.env.BACKEND_URL ?? 'http://localhost:8000';
+const alvo = (url: string) => ({ target: url, changeOrigin: true });
+// changeOrigin: o Host vai com o domínio de destino. A rede privada não liga,
+// mas uma URL pública do Railway só é roteada com o Host certo.
+const mapa = alvo(process.env.MAP_SDK_URL ?? 'http://localhost:8080');
+const backend = alvo(process.env.BACKEND_URL ?? 'http://localhost:8000');
 
 // A primeira chave que casa vence: as do FastAPI vêm antes do /api genérico.
 const proxy = {
