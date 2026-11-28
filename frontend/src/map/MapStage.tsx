@@ -82,7 +82,7 @@ function posMovel(a: Movel | undefined, agora: number, dur = SEL_MS): [number, n
 const escalaOnibus = (zoom: number) => (zoom >= 16 ? 1.35 : zoom >= 15 ? 1.1 : zoom >= 13.5 ? 0.85 : zoom >= 12 ? 0.7 : zoom >= 10.5 ? 0.55 : 0.42);
 
 /** Ônibus visto de cima (SVG), com a frente para a direita (+x); a carroceria usa a cor da linha (--cor). */
-const ONIBUS_HTML = `<svg class="bus3d__svg" viewBox="0 0 120 48" width="40" height="16" aria-hidden="true">
+const ONIBUS_HTML = `<div class="bus3d__caixa"><i class="bus3d__lado bus3d__lado--a"></i><i class="bus3d__lado bus3d__lado--b"></i><i class="bus3d__ponta bus3d__ponta--frente"></i><i class="bus3d__ponta bus3d__ponta--tras"></i><svg class="bus3d__svg" viewBox="0 0 120 48" width="40" height="16" aria-hidden="true">
 <line x1="97" y1="7" x2="100" y2="1" stroke="#1d232b" stroke-width="2.4" stroke-linecap="round"/>
 <line x1="97" y1="41" x2="100" y2="47" stroke="#1d232b" stroke-width="2.4" stroke-linecap="round"/>
 <rect class="bus3d__corpo" x="3" y="5" width="113" height="38" rx="8"/>
@@ -94,7 +94,7 @@ const ONIBUS_HTML = `<svg class="bus3d__svg" viewBox="0 0 120 48" width="40" hei
 <g fill="#3a4855" stroke="#1d232b" stroke-width=".8"><rect x="18" y="18" width="15" height="12" rx="2"/><rect x="43" y="18" width="15" height="12" rx="2"/><rect x="68" y="18" width="15" height="12" rx="2"/></g>
 <g fill="#ffffff" opacity=".22"><rect x="20" y="19.5" width="5" height="9" rx="1"/><rect x="45" y="19.5" width="5" height="9" rx="1"/><rect x="70" y="19.5" width="5" height="9" rx="1"/></g>
 <defs><linearGradient id="bus3d-brilho" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient></defs>
-</svg>`;
+</svg></div>`;
 
 /** Rumo (graus) do deslocamento entre duas posições, ou null se ficou parado. */
 function rumoEntre(de: [number, number], para: [number, number]): number | null {
@@ -472,6 +472,7 @@ export function MapStage({
         el.style.transform = `translate(${xy[0].toFixed(1)}px, ${xy[1].toFixed(1)}px) scale(${esc}) perspective(520px) rotateX(${cam.pitch.toFixed(1)}deg) rotateZ(${(rumoTela - 90).toFixed(1)}deg)`;
         el.style.zIndex = String(Math.round(xy[1]));
         el.classList.toggle('bus3d--alvo', a?.tipo === 'onibus' && a.id === m.v.id);
+        el.classList.toggle('bus3d--plano', cam.pitch < 12);
         el.style.display = '';
       }
     }

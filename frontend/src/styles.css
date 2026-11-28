@@ -283,7 +283,23 @@ a:hover { text-decoration: underline; }
 
 /* ---- ônibus 3D sobre o mapa (CSS 3D): carroceria branca, faixa e frente na cor da linha ---- */
 .onibus-camada { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
-.bus3d { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
-.bus3d__svg { position: absolute; left: -20px; top: -8px; overflow: visible; filter: drop-shadow(0 1.5px 1.5px rgba(0,0,0,.45)); }
-.bus3d__corpo { fill: var(--cor); stroke: rgba(0,0,0,.35); stroke-width: 1.4; }
-.bus3d--alvo .bus3d__svg { filter: drop-shadow(0 0 3px #12BBEF) drop-shadow(0 0 2px #12BBEF); }
+.bus3d { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; transform-style: preserve-3d;
+  /* um tom mais escuro que a cor da linha, para o ônibus se destacar sobre o traçado */
+  --carro: color-mix(in srgb, var(--cor) 74%, #000); --lateral: color-mix(in srgb, var(--cor) 52%, #000); }
+.bus3d__caixa { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+/* o desenho visto de cima é o teto, erguido 8 px; as laterais dão o volume no 3D */
+.bus3d__svg { position: absolute; left: -20px; top: -8px; overflow: visible; transform: translateZ(8px); }
+.bus3d__corpo { fill: var(--carro); stroke: rgba(255,255,255,.9); stroke-width: 2.2; }
+.bus3d__lado { position: absolute; left: -19px; width: 38px; height: 8px; transform-origin: top; transform: rotateX(90deg);
+  background:
+    repeating-linear-gradient(to right, transparent 0 5.5px, var(--lateral) 5.5px 7px) 0 45% / 100% 38% no-repeat,
+    linear-gradient(to bottom, #15191f 0 14%, var(--lateral) 14% 45%, #22303c 45% 83%, var(--lateral) 83%);
+  border-radius: 1px; }
+.bus3d__lado--a { top: -6.5px; }
+.bus3d__lado--b { top: 6.5px; }
+.bus3d__ponta { position: absolute; top: -6.5px; width: 8px; height: 13px; transform-origin: left; transform: rotateY(-90deg); }
+.bus3d__ponta--frente { left: 19px; background: linear-gradient(to right, #15191f 0 14%, var(--lateral) 14% 30%, #1b2630 30% 88%, var(--lateral) 88%); }
+.bus3d__ponta--tras { left: -19px; background: linear-gradient(to right, #15191f 0 14%, var(--lateral) 14% 100%); }
+.bus3d--plano .bus3d__lado, .bus3d--plano .bus3d__ponta { display: none; }
+.bus3d--plano .bus3d__svg { transform: none; filter: drop-shadow(0 1.5px 1.5px rgba(0,0,0,.45)); }
+.bus3d--alvo .bus3d__corpo { stroke: #12BBEF; stroke-width: 4; }
