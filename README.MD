@@ -38,13 +38,17 @@ uvicorn api:app --port 8000
 Abra http://localhost:8000 (mapa) e http://localhost:8000/whatsapp/ (assistente).
 Para desenvolver o frontend com recarga: `cd frontend && MAP_SDK_URL=http://localhost:8000 npm run dev`.
 
-## Deploy (Railway)
+## Deploy (Railway): dois serviços
 
-Um serviço só, pelo `Dockerfile` da raiz (`railway.json` aponta para ele e para o healthcheck `/api/health`). O contêiner compila os dois frontends e sobe o FastAPI. Defina a variável `OPENROUTER_API_KEY` no serviço.
+| Serviço | Root Directory | Config File (caminho absoluto) | Variáveis |
+| --- | --- | --- | --- |
+| `backend` | `backend/map-sdk` | `/backend/map-sdk/railway.json` | `PORT=8080` |
+| `frontend` | `frontend` | `/frontend/railway.json` | `BACKEND_URL=http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:8080` |
 
-```bash
-railway init && railway up
-```
+- Cada serviço tem o próprio `Dockerfile` na sua pasta, e `watchPatterns` só reconstrói o serviço que mudou.
+- Só o `frontend` precisa de domínio público. O app conversa com o motor do mapa dentro do iframe `/engine/`, e isso exige a **mesma origem**. Por isso o Caddy do frontend repassa `/api/*` e `/engine/*` para o backend pela rede privada. Não aponte o frontend para a URL pública do backend.
+- O `backend` escuta em `::` (IPv6 e IPv4), o que a rede privada do Railway exige.
+- `Dockerfile` na raiz: alternativa com um serviço só (Rust servindo tudo).
 
 ## Sobre o erro `xcrun: unable to find utility "metal"`
 
