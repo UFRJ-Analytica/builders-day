@@ -18,6 +18,19 @@ function formataDist(m: number): string {
   return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
 }
 
+function horaItem(meta: Meta, it: ItemTriagem): string {
+  if (it.origem_deteccao === 'ao_vivo' || it.t === 0) {
+    const ms = Date.parse(it.detectado_em);
+    if (!Number.isNaN(ms)) {
+      const s = Math.floor(ms / 1000) - 3 * 3600;
+      const hh = Math.floor((((s % 86400) + 86400) % 86400) / 3600);
+      const mm = Math.floor((((s % 3600) + 3600) % 3600) / 60);
+      return `${String(hh).padStart(2, '0')}h${String(mm).padStart(2, '0')}`;
+    }
+  }
+  return hora(meta, it.t);
+}
+
 const n1 = (v: number | null | undefined, sufixo = '') => (v == null ? '—' : `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}${sufixo}`);
 
 export function Rotas({ resumo, minhas, verNoMapa }: { resumo: LinhaResumo[]; minhas: string[]; verNoMapa: (s: string) => void }) {
@@ -343,7 +356,7 @@ export function Eventos({
                   </span>
                   <Selo servico={it.servico} cor={cor(it.servico)?.cor ?? '#00508A'} corTexto={cor(it.servico)?.cor_texto} />
                   <strong>{it.ponto_nome || it.stop_id}</strong>
-                  <span className="triagem-meta">{it.destino ? `→ ${it.destino}` : ''} · {hora(meta, it.t)}</span>
+                  <span className="triagem-meta">{it.destino ? `→ ${it.destino}` : ''} · {horaItem(meta, it)}</span>
                   {!ehGestor && minhaLinha && <span className="triagem-status triagem-status--aceitou">Sua linha</span>}
                   {!ehGestor && distCasa !== null && distCasa <= 3000 && (
                     <span className="triagem-casa-badge"><Home size={11} /> A {formataDist(distCasa)} da sua casa</span>

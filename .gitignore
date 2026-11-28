@@ -20,3 +20,7 @@ backend/map-sdk/target/
 # backend Python
 backend/data/cache/
 backend/data/usuarios.json
+
+# Estado de runtime local (vigílias e sessões de usuários)
+backend/data/vigilias.json
+backend/data/usuarios.json

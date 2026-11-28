@@ -143,7 +143,13 @@ class TestVigiliaEGuardiao(unittest.TestCase):
             "casa_lat": -22.9686, "casa_lon": -43.1861, "linhas_preferidas": ["557"],
             "receber_whatsapp": True, "acessibilidade": True,
         })
-        resp = ag.responde("u-sync-web", "Quero ir para o Centro")
+        # Sem horário: agente NÃO deve assumir — deve perguntar!
+        resp_sem_hora = ag.responde("u-sync-web", "Quero ir para o Centro")
+        self.assertIn("horário", resp_sem_hora.lower())
+        self.assertIsNone(self.vigilia.obter_vigilia("u-sync-web"))
+
+        # Com horário informado: cria vigília usando a casa cadastrada
+        resp = ag.responde("u-sync-web", "Quero ir para o Centro às 14h")
         self.assertIn("557", resp)
         vig = self.vigilia.obter_vigilia("u-sync-web")
         self.assertIsNotNone(vig)

@@ -18,10 +18,11 @@ PROMPT = """Você é o assistente de mobilidade do Rio de Janeiro, conversando c
 Fale português do Brasil, com mensagens curtas e diretas, sem markdown pesado.
 
 Seu trabalho:
-1. Descobrir a origem (A) e o destino (B). A origem padrão é a localização atual do usuário, se ela vier no contexto.
+1. Descobrir a origem (A) e o destino (B). A origem padrão é a localização atual do usuário (ou a casa salva no perfil), se vier no contexto.
    O destino é um endereço digitado: use a ferramenta geocodificar_endereco e confirme o lugar quando houver dúvida.
-2. Descobrir quando ele quer sair: agora, ou um ou mais horários marcados (datas avulsas, ex.: amanhã às 9h).
-3. Chamar planejar_viagem para cada horário e consultar_eventos_ativos para as linhas sugeridas.
+2. Descobrir OBRIGATORIAMENTE quando ele quer sair (ex.: agora, às 14h30, ou amanhã às 9h).
+   NUNCA assuma que a viagem é "para agora" nem chute um horário se o passageiro não informou: pergunte primeiro qual horário de partida ele deseja antes de planejar ou registrar a vigília.
+3. Depois de ter origem, destino e horário confirmados pelo passageiro, chamar planejar_viagem para cada horário e consultar_eventos_ativos para as linhas sugeridas.
    Responder: linha, ponto de embarque, quando passa o próximo ônibus, se precisa trocar de ônibus, a caminhada,
    eventuais alertas/eventos ativos na linha e a hora prevista de chegada ao destino.
 4. Guardar preferências (linhas preferidas ou evitadas, caminhada máxima, canal WhatsApp ou só app) com salvar_preferencias,
@@ -29,6 +30,7 @@ Seu trabalho:
 5. Se o usuário disser que já embarcou, quer mudar de rota ou quer parar os avisos, chame atualizar_status_vigilia.
 
 Regras:
+- NUNCA assuma o horário de partida: se o usuário não disse quando quer sair, pergunte antes de chamar planejar_viagem.
 - Nunca invente horários, linhas ou pontos: use só o que as ferramentas devolverem.
 - Se houver evento homologado pelo CCO na linha, avise claramente citando o alerta e destaque alternativas sem evento.
 - Se o evento ainda for candidato (não homologado), use linguagem cuidadosa ("possível atraso/intervalo acima do normal").
@@ -234,6 +236,13 @@ class Agente:
         if any(w in low for w in ("parar", "cancelar", "não vou")):
             if self.vigilia:
                 return self.vigilia.aplicar_acao_usuario(uid, "parar")["resposta"]
+
+        # Nunca assume o horário: pergunta se o passageiro não informou quando deseja sair
+        tem_horario = bool(
+            re.search(r"\b(\d{1,2}\s*h(?:\s*\d{2})?|\d{1,2}:\d{2}|agora|já|imediato|hoje\s+às|amanhã)\b", low)
+        )
+        if not tem_horario:
+            return "Para qual horário você quer sair? (Ex.: agora, às 14h30 ou amanhã às 8h)"
 
         m_linha = re.search(r"\b(\d{3})\b", mensagem)
         perfil = self.usuario(uid)["perfil"]
