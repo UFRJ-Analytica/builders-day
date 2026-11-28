@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { Menu, X } from 'lucide-react';
 
 /** Controles -A / +A da top bar: escalam a fonte base do app. */
 function useEscala() {
@@ -11,10 +12,11 @@ function useEscala() {
   return (d: number) => setEscala((e) => Math.min(1.3, Math.max(0.85, Math.round((e + d) * 100) / 100)));
 }
 
-export function TopBar({ direita }: { direita?: ReactNode }) {
+export function TopBar({ direita, esquerda }: { direita?: ReactNode; esquerda?: ReactNode }) {
   const ajustar = useEscala();
   return (
     <nav className="rio-topbar" aria-label="Barra da Prefeitura">
+      {esquerda}
       <a className="rio-topbar__brand" href="https://prefeitura.rio" target="_blank" rel="noreferrer">
         PREFEITURA<span>.RIO</span>
       </a>
@@ -38,14 +40,18 @@ export function Marca() {
 }
 
 export function Header() {
+  const [aberto, setAberto] = useState(false);
   return (
     <header className="rio-header">
       <div className="rio-header__inner">
         <Marca />
         <span className="rio-header__section">Transportes</span>
-        <nav className="rio-nav" aria-label="Seções">
-          <Link to="/">Monitor da Mobilidade</Link>
-          <a href="https://transportes.prefeitura.rio/onibus/" target="_blank" rel="noreferrer">Ônibus</a>
+        <button className="rio-hamb" aria-label="Menu" aria-expanded={aberto} aria-controls="nav-secoes" onClick={() => setAberto((a) => !a)}>
+          {aberto ? <X size={24} /> : <Menu size={24} />}
+        </button>
+        <nav id="nav-secoes" className={aberto ? 'rio-nav rio-nav--aberto' : 'rio-nav'} aria-label="Seções">
+          <Link to="/" onClick={() => setAberto(false)}>Monitor da Mobilidade</Link>
+          <a href="https://transportes.prefeitura.rio/onibus/" target="_blank" rel="noreferrer" onClick={() => setAberto(false)}>Ônibus</a>
         </nav>
       </div>
     </header>

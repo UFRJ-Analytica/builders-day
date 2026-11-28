@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, useNavigate, useParams } from 'react-router-dom';
-import { CalendarClock, LogOut, Map as MapIcon, MessageCircle, Route, Settings } from 'lucide-react';
+import { CalendarClock, LogOut, Map as MapIcon, Menu, MessageCircle, Route, Settings } from 'lucide-react';
 import { api, type Evento, type LinhaResumo, type Meta } from '../api';
 import { Marca, TopBar } from '../components/RioChrome';
 import { MapStage } from '../map/MapStage';
@@ -26,6 +26,15 @@ export function AppShell() {
   const [base, setBase] = useState<{ meta: Meta; resumo: LinhaResumo[]; eventos: Evento[] } | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   const acoes = useRef<AcoesMapa | null>(null);
+  const [menuAberto, setMenuAberto] = useState(false);
+
+  useEffect(() => { setMenuAberto(false); }, [pagina]);
+  useEffect(() => {
+    if (!menuAberto) return;
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuAberto(false); };
+    window.addEventListener('keydown', f);
+    return () => window.removeEventListener('keydown', f);
+  }, [menuAberto]);
 
   useEffect(() => {
     Promise.all([api.meta(), api.linhas(), api.eventos()])
@@ -45,9 +54,15 @@ export function AppShell() {
 
   return (
     <div className="app">
-      <TopBar direita={<span className="rio-topbar__tag">{sessao.papel === 'gestor' ? 'Painel do gestor' : 'Área do cliente'}</span>} />
+      <TopBar
+        esquerda={
+          <button className="app-hamb" aria-label="Abrir menu" aria-expanded={menuAberto} aria-controls="menu-app" onClick={() => setMenuAberto((a) => !a)}>
+            <Menu size={22} />
+          </button>
+        }
+        direita={<span className="rio-topbar__tag">{sessao.papel === 'gestor' ? 'Painel do gestor' : 'Área do cliente'}</span>} />
       <div className="app__corpo">
-        <aside className="lateral">
+        <aside id="menu-app" className={menuAberto ? 'lateral lateral--aberta' : 'lateral'}>
           <div className="lateral__marca">
             <Marca />
             <p className="lateral__sec"><b>Transportes</b>Monitor da Mobilidade</p>
@@ -71,11 +86,13 @@ export function AppShell() {
           </div>
         </aside>
 
+        {menuAberto && <div className="lateral-fundo" onClick={() => setMenuAberto(false)} />}
+
         <div className="palco">
           {base ? (
             <>
               <MapStage sessao={sessao} meta={base.meta} resumo={base.resumo} eventos={base.eventos} estado={estado} setEstado={setEstado} acoes={acoes} visivel={pagina === 'mapa'} />
-              <Painel sessao={sessao} resumo={base.resumo} estado={estado} setEstado={setEstado} acoes={acoes} />
+              <Painel sessao={sessao} resumo={base.resumo} estado={estado} setEstado={setEstado} acoes={acoes} visivel={pagina === 'mapa'} />
               {pagina === 'rotas' && (
                 <Rotas resumo={base.resumo} minhas={estado.linhas} verNoMapa={(s) => { nav('/app/mapa'); acoes.current?.focarLinha(s); }} />
               )}

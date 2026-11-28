@@ -46,7 +46,7 @@ export function Acesso() {
         </form>
 
         <div>
-          <h2 className="rio-h2" style={{ fontSize: 24, lineHeight: '30px' }}>Com a conta você tem</h2>
+          <h2 className="rio-h2 rio-h2--menor">Com a conta você tem</h2>
           <ul className="beneficios">
             <li><MapPinned size={20} /> <span><b>Suas linhas no mapa</b>, com cada ônibus andando em tempo real e a sua casa marcada.</span></li>
             <li><Clock size={20} /> <span><b>Chegada do próximo ônibus</b> no ponto mais perto do seu endereço.</span></li>

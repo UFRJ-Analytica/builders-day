@@ -42,8 +42,9 @@ const VISOES: { id: Visao; rotulo: string; icone: JSX.Element }[] = [
 ];
 
 export function Painel({
-  sessao, resumo, estado, setEstado, acoes,
+  sessao, resumo, estado, setEstado, acoes, visivel,
 }: {
+  visivel: boolean;
   sessao: Sessao;
   resumo: LinhaResumo[];
   estado: EstadoMapa;
@@ -51,6 +52,7 @@ export function Painel({
   acoes: React.MutableRefObject<AcoesMapa | null>;
 }) {
   const [busca, setBusca] = useState('');
+  const [aberto, setAberto] = useState(false);
   const cliente = sessao.papel === 'cliente';
   const termo = busca.trim().toLowerCase();
   const sugestoes = termo
@@ -59,9 +61,17 @@ export function Painel({
   const camada = (k: keyof Camadas, v: boolean) => setEstado((e) => ({ ...e, camadas: { ...e.camadas, [k]: v } }));
   const kpi = (k: keyof Kpis, v: boolean) => setEstado((e) => ({ ...e, kpis: { ...e.kpis, [k]: v } }));
 
+  if (!visivel) return null;
+
   return (
-    <aside className="painel" aria-label="Controles do mapa">
+    <>
+    <button className="painel-abrir" aria-expanded={aberto} aria-controls="painel-mapa" onClick={() => setAberto((a) => !a)}>
+      <Layers size={18} /> Camadas e linhas
+    </button>
+    <aside id="painel-mapa" className={aberto ? 'painel painel--aberto' : 'painel'} aria-label="Controles do mapa">
       <div className="painel__topo">
+        <span className="painel__alca" aria-hidden="true" />
+        <button className="icone-btn painel__fechar" onClick={() => setAberto(false)} aria-label="Fechar painel"><X size={20} /></button>
         <h2>Mapa</h2>
         <p>{cliente ? 'Suas linhas, seu ponto e os ônibus em movimento.' : 'Operação da frota e indicadores por linha.'}</p>
       </div>
@@ -145,5 +155,6 @@ export function Painel({
         ))}
       </section>
     </aside>
+    </>
   );
 }

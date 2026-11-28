@@ -457,9 +457,10 @@ export function MapStage({
         if (d < raio * raio && d < melhorD) { melhor = a; melhorD = d; }
       }
     };
-    testar(clicaveis.current.onibus, 15);
-    if (!melhor) testar(clicaveis.current.pontos, 11);
-    if (!melhor) testar(clicaveis.current.frota, 9);
+    const grosso = window.matchMedia('(pointer: coarse)').matches;
+    testar(clicaveis.current.onibus, grosso ? 24 : 15);
+    if (!melhor) testar(clicaveis.current.pontos, grosso ? 20 : 11);
+    if (!melhor) testar(clicaveis.current.frota, grosso ? 16 : 9);
     return melhor;
   };
   const clicar = (x: number, y: number) => {
@@ -502,7 +503,7 @@ export function MapStage({
   const k = estado.kpis;
 
   return (
-    <div className="mapa" style={visivel ? undefined : { visibility: 'hidden' }}>
+    <div className={alvo ? 'mapa mapa--detalhe' : 'mapa'} style={visivel ? undefined : { visibility: 'hidden' }}>
       <iframe
         ref={iframe}
         title="Mapa dos ônibus do Rio"

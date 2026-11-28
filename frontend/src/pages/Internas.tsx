@@ -30,7 +30,7 @@ export function Rotas({ resumo, minhas, verNoMapa }: { resumo: LinhaResumo[]; mi
           <button aria-pressed={so === 'gps'} onClick={() => setSo('gps')}>Com GPS</button>
         </div>
       </div>
-      <table className="tabela">
+      <div className="tabela-wrap"><table className="tabela">
         <thead>
           <tr><th>Linha</th><th>Itinerário</th><th>Consórcio</th><th className="num">Extensão</th><th className="num">Veículos</th><th className="num">Vel. média</th><th className="num">Intervalo</th><th className="num">Comboios</th><th className="num">Buracos</th><th /></tr>
         </thead>
@@ -50,7 +50,7 @@ export function Rotas({ resumo, minhas, verNoMapa }: { resumo: LinhaResumo[]; mi
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       {linhas.length > 150 && <p className="aviso-poc">Mostrando 150 de {linhas.length}. Refine a busca para ver as demais.</p>}
       {linhas.length === 0 && <p className="vazio" style={{ marginTop: 16 }}>Nenhuma linha com esse filtro.</p>}
     </div>
@@ -79,7 +79,7 @@ export function Eventos({ meta, eventos, resumo, minhas, verNoMapa }: { meta: Me
           <button aria-pressed={so === 'buraco'} onClick={() => setSo('buraco')}>Buracos</button>
         </div>
       </div>
-      <table className="tabela">
+      <div className="tabela-wrap"><table className="tabela">
         <thead><tr><th>Hora</th><th>Tipo</th><th>Linha</th><th>Sentido</th><th>Ponto de medição</th><th className="num">Intervalo</th><th className="num">Mediana</th><th /></tr></thead>
         <tbody>
           {lista.map((e, i) => (
@@ -95,7 +95,7 @@ export function Eventos({ meta, eventos, resumo, minhas, verNoMapa }: { meta: Me
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       {lista.length === 0 && <p className="vazio" style={{ marginTop: 16 }}>Nenhum evento com esse filtro.</p>}
     </div>
   );
