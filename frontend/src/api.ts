@@ -74,6 +74,9 @@ function get<T>(caminho: string): Promise<T> {
   if (!p) {
     p = fetch(`/api${caminho}`).then((r) => {
       if (!r.ok) throw new Error(`${caminho}: HTTP ${r.status}`);
+      if (!(r.headers.get('content-type') ?? '').includes('json')) {
+        throw new Error('o servidor do mapa (backend/map-sdk) não respondeu. Ele está rodando na porta 8080?');
+      }
       return r.json() as Promise<T>;
     });
     p.catch(() => cache.delete(caminho));

@@ -38,17 +38,15 @@ uvicorn api:app --port 8000
 Abra http://localhost:8000 (mapa) e http://localhost:8000/whatsapp/ (assistente).
 Para desenvolver o frontend com recarga: `cd frontend && MAP_SDK_URL=http://localhost:8000 npm run dev`.
 
-## Deploy (Railway): dois serviços
+## Deploy (Railway): três serviços, sem Dockerfile (Railpack)
 
-| Serviço | Root Directory | Config File (caminho absoluto) | Variáveis |
+| Serviço | Root Directory | Config File | Variáveis |
 | --- | --- | --- | --- |
-| `backend` | `backend/map-sdk` | `/backend/map-sdk/railway.json` | `PORT=8080` |
-| `frontend` | `frontend` | `/frontend/railway.json` | `BACKEND_URL=http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:8080` |
+| `backend` (FastAPI + agente) | `backend` | `/backend/railway.json` | `PORT=8080`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_REASONING` |
+| `map-sdk` (Rust) | `backend/map-sdk` | `/backend/map-sdk/railway.json` | `PORT=8080` |
+| `frontend` (React) | `frontend` | `/frontend/railway.json` | `MAP_SDK_URL=http://${{map-sdk.RAILWAY_PRIVATE_DOMAIN}}:${{map-sdk.PORT}}`, `BACKEND_URL=http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:${{backend.PORT}}` |
 
-- Cada serviço tem o próprio `Dockerfile` na sua pasta, e `watchPatterns` só reconstrói o serviço que mudou.
-- Só o `frontend` precisa de domínio público. O app conversa com o motor do mapa dentro do iframe `/engine/`, e isso exige a **mesma origem**. Por isso o Caddy do frontend repassa `/api/*` e `/engine/*` para o backend pela rede privada. Não aponte o frontend para a URL pública do backend.
-- O `backend` escuta em `::` (IPv6 e IPv4), o que a rede privada do Railway exige.
-- `Dockerfile` na raiz: alternativa com um serviço só (Rust servindo tudo).
+Só o `frontend` precisa de domínio público. Ele repassa `/engine` e as rotas do mapa para o `map-sdk` e as do agente para o `backend` (`vite.config.ts`), porque o mapa exige a mesma origem.
 
 ## Sobre o erro `xcrun: unable to find utility "metal"`
 

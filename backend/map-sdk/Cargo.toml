@@ -1,5 +1,5 @@
 [package]
-name = "rio-map-sdk"
+name = "map-sdk"
 version = "0.1.0"
 edition = "2021"
 description = "SDK de mapa do Monitor de Mobilidade (SMTR): servidor do motor gpui-maps (wasm) + API de linhas, frota e indicadores"
