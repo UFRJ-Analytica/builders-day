@@ -78,6 +78,37 @@ function posMovel(a: Movel | undefined, agora: number, dur = SEL_MS): [number, n
   return [a.de[0] + (a.para[0] - a.de[0]) * f, a.de[1] + (a.para[1] - a.de[1]) * f];
 }
 
+/**
+ * Silhueta de um mini ônibus (visto de cima) com a frente apontando para `rumo`
+ * (graus a partir do norte, sentido horário), em lon/lat. O tamanho é dado em pixels
+ * de tela e convertido para metros pelo zoom atual, para o ícone ter o mesmo tamanho
+ * em qualquer aproximação.
+ */
+function onibusPoligono(lon: number, lat: number, rumo: number, zoom: number): [number, number][] {
+  const px = zoom >= 13 ? 1 : zoom >= 11 ? 0.8 : 0.6;
+  const L = 30 * px, W = 14 * px, nariz = 6 * px;
+  const mpp = (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
+  const r = (rumo * Math.PI) / 180;
+  const fx = Math.sin(r), fy = Math.cos(r); // frente (leste, norte)
+  const lx = -fy, ly = fx; // esquerda
+  // (avanço, lado) em pixels: traseira reta, frente com bico indicando o sentido
+  const forma: [number, number][] = [
+    [-L / 2, W / 2], [L / 2 - nariz, W / 2], [L / 2, 0], [L / 2 - nariz, -W / 2], [-L / 2, -W / 2], [-L / 2, W / 2],
+  ];
+  const kx = 111320 * Math.cos((lat * Math.PI) / 180), ky = 110540;
+  return forma.map(([a, b]) => {
+    const e = (a * fx + b * lx) * mpp, n = (a * fy + b * ly) * mpp;
+    return [lon + e / kx, lat + n / ky];
+  });
+}
+
+/** Rumo (graus) do deslocamento entre duas posições, ou null se ficou parado. */
+function rumoEntre(de: [number, number], para: [number, number]): number | null {
+  const e = (para[0] - de[0]) * Math.cos((para[1] * Math.PI) / 180), n = para[1] - de[1];
+  if (Math.hypot(e, n) < 2e-5) return null;
+  return (Math.atan2(e, n) * 180) / Math.PI;
+}
+
 const minutos = (s: number) => (s < 60 ? 'agora' : `${Math.round(s / 60)} min`);
 
 export function MapStage({
@@ -126,6 +157,8 @@ export function MapStage({
 
   const cores = useMemo(() => new Map(resumo.map((l) => [l.servico, l])), [resumo]);
   const escuro = ESTILOS.find((e) => e.id === estado.estilo)?.escuro ?? false;
+  const escuroRef = useRef(escuro);
+  escuroRef.current = escuro;
   const casa = sessao.papel === 'cliente' ? { lon: sessao.cliente.lon, lat: sessao.cliente.lat } : null;
   const modoRota = estado.modo === 'rota';
   const opcao = modoRota ? rota.plano?.opcoes[rota.escolhida] ?? null : null;
@@ -441,21 +474,27 @@ export function MapStage({
         if (e.camadas.onibus || e.modo === 'rota') {
           for (const m of sel.current.values()) {
             const p = posMovel(m, agora);
-            if (p) lista.push({ tipo: 'onibus', id: m.v.id, servico: m.v.servico, lon: p[0], lat: p[1], v: m.v.v, rumo: m.v.rumo });
+            if (p) lista.push({ tipo: 'onibus', id: m.v.id, servico: m.v.servico, lon: p[0], lat: p[1], v: m.v.v, rumo: rumoEntre(m.de, m.para) ?? m.v.rumo });
           }
         }
         clicaveis.current.onibus = lista;
         const a = alvoRef.current;
         const escolhido = a?.tipo === 'onibus' ? lista.find((o) => o.id === a.id) : undefined;
-        for (const n of ['realce', 'onibus-borda', 'onibus']) c.remover(n);
-        if (escolhido) c.pontos('realce', 'lon,lat', [`${escolhido.lon},${escolhido.lat}`], { 'circle-color': '#12BBEF', 'circle-radius': 13 });
-        c.pontos('onibus-borda', 'lon,lat', lista.map((o) => `${o.lon},${o.lat}`), { 'circle-color': '#ffffff', 'circle-radius': 7.5 });
-        c.pontos(
-          'onibus',
-          'lon,lat,cor',
-          lista.map((o) => `${o.lon},${o.lat},${e.corFrota === 'velocidade' ? corVelocidade(o.v) : cores.get(o.servico)?.cor ?? '#00508A'}`),
-          { 'circle-color': ['get', 'cor'], 'circle-radius': 5.5 },
-        );
+        for (const n of ['realce', 'onibus-borda', 'onibus', 'onibus-forma', 'onibus-contorno']) c.remover(n);
+        if (escolhido) c.pontos('realce', 'lon,lat', [`${escolhido.lon},${escolhido.lat}`], { 'circle-color': '#12BBEF', 'circle-radius': 16 });
+        // Cada ônibus é um mini ônibus na cor da linha, com a frente no sentido do movimento.
+        const zoom = c.camera().zoom;
+        const formas = lista.map((o) => ({
+          type: 'Feature',
+          properties: { 'fill-color': cores.get(o.servico)?.cor ?? '#00508A', 'fill-opacity': 0.95 },
+          geometry: { type: 'Polygon', coordinates: [onibusPoligono(o.lon, o.lat, o.rumo, zoom)] },
+        }));
+        c.linhas('onibus-forma', formas);
+        c.linhas('onibus-contorno', formas.map((f) => ({
+          type: 'Feature',
+          properties: { 'line-color': escuroRef.current ? '#ffffff' : '#0b1220', 'line-width': 1.2 },
+          geometry: { type: 'LineString', coordinates: f.geometry.coordinates[0] },
+        })));
 
         const seg = seguindoRef.current;
         const sv = seg ? lista.find((o) => o.id === seg) : undefined;

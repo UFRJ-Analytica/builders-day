@@ -42,9 +42,9 @@ export function estadoInicial(s: Sessao): EstadoMapa {
     estilo: gestor ? 'escuro' : 'ruas',
     visao: '2d',
     girar: false,
-    camadas: { rede: gestor, frota: gestor, linhas: true, onibus: true, pontos: !gestor, casa: !gestor },
-    corFrota: gestor ? 'velocidade' : 'linha',
-    kpis: { frota: gestor, ativos: true, velocidade: true, proximo: !gestor, intervalo: true, eventos: true },
+    camadas: { rede: false, frota: false, linhas: true, onibus: true, pontos: !gestor, casa: !gestor },
+    corFrota: 'linha',
+    kpis: { frota: false, ativos: true, velocidade: true, proximo: !gestor, intervalo: true, eventos: true },
     linhas: gestor ? ['483', '557', '629', '863', '867'] : s.cliente.linhas,
   };
 }

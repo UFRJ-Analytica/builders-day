@@ -130,8 +130,8 @@ a:hover { text-decoration: underline; }
 .beneficios svg { color: var(--rio-action); flex: none; margin-top: 2px; }
 
 /* ---- App ---- */
-.app { height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: var(--rio-cinza); }
-.app__corpo { flex: 1; display: flex; min-height: 0; }
+.app { height: 100vh; display: flex; flex-direction: column; overflow: hidden; overflow: clip; background: var(--rio-cinza); }
+.app__corpo { flex: 1; display: flex; min-height: 0; overflow: hidden; overflow: clip; }
 .lateral { width: 228px; flex: none; background: var(--rio-header-bg); color: #fff; display: flex; flex-direction: column; }
 .lateral__marca { padding: 20px 18px 16px; border-bottom: 1px solid rgba(255,255,255,.14); }
 .lateral__marca .rio-marca strong { font-size: 30px; }
@@ -170,8 +170,11 @@ a:hover { text-decoration: underline; }
 .segmentos button { border: 0; background: #fff; color: var(--rio-action); font: 600 12.5px/1 var(--rio-font); padding: 9px 4px; cursor: pointer; display: flex; gap: 5px; align-items: center; justify-content: center; }
 .segmentos button + button { border-left: 1.6px solid var(--rio-action); }
 .segmentos button[aria-pressed="true"] { background: var(--rio-action); color: #fff; }
-.alternar { display: flex; align-items: center; gap: 10px; padding: 6px 0; cursor: pointer; font-size: 14px; color: var(--rio-text); }
-.alternar input { position: absolute; opacity: 0; }
+.alternar { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 0; cursor: pointer; font-size: 14px; color: var(--rio-text); }
+/* O checkbox fica escondido DENTRO do rótulo (position: relative acima). Sem isso ele era
+   posicionado fora do painel rolável, e o foco do clique rolava a página inteira para
+   alcançá-lo, deixando a metade de baixo da tela em branco. */
+.alternar input { position: absolute; left: 0; top: 50%; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
 .alternar .trilho { width: 36px; height: 20px; border-radius: 999px; background: #C5CAD1; position: relative; flex: none; transition: background .15s; }
 .alternar .trilho::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
 .alternar input:checked + .trilho { background: var(--rio-action); }
@@ -271,3 +274,9 @@ a:hover { text-decoration: underline; }
 .rota-info small { display: flex; align-items: center; gap: 3px; color: var(--rio-muted); font-size: 11px; }
 .gira { animation: gira 1s linear infinite; }
 @keyframes gira { to { transform: rotate(360deg); } }
+
+/* ---- painel de configurações recolhível ---- */
+.painel-botao { position: absolute; top: 14px; right: 14px; z-index: 4; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 4px; background: var(--rio-navy); color: #fff; font: 700 13px/1 var(--rio-font); padding: 10px 12px; box-shadow: var(--sombra); cursor: pointer; }
+.painel-botao:hover { background: var(--rio-primary); }
+.palco--painel .painel-botao { right: 350px; }
+.palco .controles { top: 62px; }
