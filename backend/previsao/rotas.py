@@ -80,7 +80,7 @@ class Planejador:
         perto_a = dict(self.ex.pontos_perto(lat_a, lon_a, raio_m)[:400])
         perto_b = dict(self.ex.pontos_perto(lat_b, lon_b, raio_m)[:400])
         if not perto_a or not perto_b:
-            return {"instante": T, "opcoes": [], "indisponiveis": [], "aviso": "Nenhum ponto de ônibus a até 3 km da origem ou do destino."}
+            return {"instante": T, "opcoes": [], "aviso": "Nenhum ponto de ônibus a até 3 km da origem ou do destino."}
 
         # Para cada traçado que passa perto de B: melhor descida a partir de cada índice (sufixo mínimo).
         fim = {}
@@ -128,7 +128,7 @@ class Planejador:
         for c in cands:
             c["estimado"] = sum(c["caminhada"]) + sum(c["viagem"]) + 300 * len(c["pernas"])
         cands.sort(key=lambda c: c["estimado"])
-        vistos = set(); opcoes = []; indisp = []
+        vistos = set(); opcoes = []
         for n_pernas, limite in ((1, 8), (2, 20)):  # diretas e com baldeação têm cotas próprias
             usados = 0
             for c in cands:
@@ -137,14 +137,13 @@ class Planejador:
                 if chave in vistos: continue
                 vistos.add(chave); usados += 1
                 o = self._detalha(c, T)
-                (opcoes if o["disponivel"] else indisp).append(o)
+                if o["disponivel"]: opcoes.append(o)  # sem serviço agora: fica de fora (decisão P1)
                 if usados >= limite: break
         PENALIDADE_BALDEACAO = 300  # s: só troca de ônibus se ganhar mais de 5 min
         pref = set(map(str, linhas_preferidas or []))
         opcoes.sort(key=lambda o: (bool(pref) and not any(p["linha"] in pref for p in o["pernas"]),
                                    o["chegada_destino"] + PENALIDADE_BALDEACAO * o["baldeacoes"]))
-        indisp.sort(key=lambda o: o["chegada_destino"])
-        return {"instante": T, "opcoes": opcoes[:max_opcoes], "indisponiveis": indisp[:3]}
+        return {"instante": T, "opcoes": opcoes[:max_opcoes]}
 
     def _detalha(self, c, T):
         t = T; pernas = []; disponivel = True; preciso = True

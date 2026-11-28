@@ -133,7 +133,7 @@ D1 a D15 foram decididas pela Luísa em 28/11; as pendências P1 a P3 surgiram d
 | D8. Vários pares dia-horário | Datas avulsas | Sem recorrência |
 | D9. WhatsApp | Só simulado, sem integração real | Igual a D5 |
 | D10. Atraso | Em relação ao horário programado | Ver P2 para as linhas por frequência |
-| D11. Operador da triagem | Outro agente de IA | Ver P3: o desafio pede uma pessoa |
+| D11. Operador da triagem | Pessoa do time decide (revisto em P3) | IA de triagem sugere; operador humano aceita, rejeita ou ajusta |
 | D12. Modelo de IA | OpenRouter, `deepseek/deepseek-v4.1-flash-1017`, com raciocínio ligado | `reasoning_details` devolvido sem alteração no histórico |
 | D13. Deploy | A Luísa faz | O código precisa de instruções de execução claras |
 | D14. Horizonte | Mostrar a previsão com aviso de menor precisão | Aviso para previsões além de 20 min |
@@ -141,6 +141,6 @@ D1 a D15 foram decididas pela Luísa em 28/11; as pendências P1 a P3 surgiram d
 
 **Pendências novas**
 
-- [ ] **P1.** O que é "rota não disponível": linha que liga A a B mas não tem ônibus circulando agora, ou rota com ponto a mais de 3 km?
-- [ ] **P2.** 485 das 494 linhas são por frequência e não têm horário por ponto. Para elas, atraso = intervalo real entre ônibus maior que o intervalo programado em `frequencies.txt`?
-- [ ] **P3.** O README do desafio diz que o operador do Nível 3 é "uma pessoa do time" e que os jurados conferem que houve uma pessoa decidindo. Um agente de IA como operador perde esse ponto. Mantém a IA ou vira IA sugere e pessoa decide?
+- [x] **P1.** Decidido: desconsiderar "rota não disponível". Opções sem serviço no horário ficam de fora.
+- [x] **P2.** Decidido: atraso = intervalo real entre ônibus maior que o intervalo programado em `frequencies.txt`.
+- [x] **P3.** Decidido: um operador humano, pessoa do time, decide se o evento é informado ao usuário. A IA de triagem (modelo diferente do detector) sugere.

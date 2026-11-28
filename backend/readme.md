@@ -58,7 +58,7 @@ uvicorn api:app --host 0.0.0.0 --port 8000
 | --- | --- |
 | `GET /api/saude` | Modo (ao vivo ou replay), veículos em memória, última atualização do feed |
 | `POST /api/chat` | `{"usuario_id", "mensagem", "lat"?, "lon"?}` → `{"resposta"}`. `lat`/`lon` = localização atual (origem A) |
-| `GET /api/rotas` | `lat_a, lon_a, lat_b, lon_b, horario?, linhas?` → opções diretas e com uma baldeação, próximos ônibus, rotas indisponíveis |
+| `GET /api/rotas` | `lat_a, lon_a, lat_b, lon_b, horario?, linhas?` → opções diretas e com uma baldeação, próximos ônibus |
 | `GET /api/geocodificar` | `endereco` → lista de `{nome, lat, lon}` (Nominatim/OpenStreetMap) |
 | `GET /api/usuarios/{id}` | Perfil e pedidos registrados |
 

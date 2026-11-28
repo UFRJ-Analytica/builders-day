@@ -30,7 +30,6 @@ Regras:
 - Nunca invente horários, linhas ou pontos: use só o que as ferramentas devolverem.
 - Diga de onde vem a espera: "ao vivo" (GPS do ônibus) ou "pelo intervalo programado" (estimativa).
 - Se a precisão vier "baixa", avise que a previsão é menos precisa por estar a mais de 20 minutos.
-- Se houver rotas indisponíveis (sem ônibus programado agora), mencione-as em uma linha.
 - Horários sempre no fuso do Rio de Janeiro (UTC-3), no formato 14h35.
 """
 
@@ -86,8 +85,7 @@ def resume_planejamento(res):
         return {"duracao_min": o["duracao_min"], "chegada_ao_destino": hora_rio(o["chegada_destino"]),
                 "baldeacoes": o["baldeacoes"], "caminhada_final_min": o["caminhada_final_min"],
                 "precisao": o["precisao"], "pernas": [perna(p) for p in o["pernas"]]}
-    out = {"consultado_em": hora_rio(res["instante"]), "opcoes": [opcao(o) for o in res["opcoes"]],
-           "rotas_indisponiveis": [" + ".join(p["linha"] for p in o["pernas"]) for o in res["indisponiveis"]]}
+    out = {"consultado_em": hora_rio(res["instante"]), "opcoes": [opcao(o) for o in res["opcoes"]]}
     if res.get("aviso"): out["aviso"] = res["aviso"]
     return out
 
