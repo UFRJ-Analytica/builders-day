@@ -38,13 +38,15 @@ uvicorn api:app --port 8000
 Abra http://localhost:8000 (mapa) e http://localhost:8000/whatsapp/ (assistente).
 Para desenvolver o frontend com recarga: `cd frontend && MAP_SDK_URL=http://localhost:8000 npm run dev`.
 
-## Deploy (Railway)
+## Deploy (Railway): três serviços, sem Dockerfile (Railpack)
 
-Um serviço só, pelo `Dockerfile` da raiz (`railway.json` aponta para ele e para o healthcheck `/api/health`). O contêiner compila os dois frontends e sobe o FastAPI. Defina a variável `OPENROUTER_API_KEY` no serviço.
+| Serviço | Root Directory | Config File | Variáveis |
+| --- | --- | --- | --- |
+| `backend` (FastAPI + agente) | `backend` | `/backend/railway.json` | `PORT=8080`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_REASONING` |
+| `map-sdk` (Rust) | `backend/map-sdk` | `/backend/map-sdk/railway.json` | `PORT=8080` |
+| `frontend` (React) | `frontend` | `/frontend/railway.json` | `MAP_SDK_URL=http://${{map-sdk.RAILWAY_PRIVATE_DOMAIN}}:${{map-sdk.PORT}}`, `BACKEND_URL=http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:${{backend.PORT}}` |
 
-```bash
-railway init && railway up
-```
+Só o `frontend` precisa de domínio público. Ele repassa `/engine` e as rotas do mapa para o `map-sdk` e as do agente para o `backend` (`vite.config.ts`), porque o mapa exige a mesma origem.
 
 ## Sobre o erro `xcrun: unable to find utility "metal"`
 

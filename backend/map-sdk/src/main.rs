@@ -198,7 +198,11 @@ async fn serve() -> Result<()> {
     }
     let router = router.layer(CompressionLayer::new());
 
-    let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
+    // `::` aceita IPv6 e IPv4: a rede privada do Railway (`*.railway.internal`) é IPv6.
+    let listener = match tokio::net::TcpListener::bind(("::", port)).await {
+        Ok(l) => l,
+        Err(_) => tokio::net::TcpListener::bind(("0.0.0.0", port)).await?,
+    };
     eprintln!("map-sdk em http://0.0.0.0:{port}  (motor: {})", engine.display());
     axum::serve(listener, router).await?;
     Ok(())
