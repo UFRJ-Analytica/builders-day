@@ -2,8 +2,8 @@
    Duas pontas da mesma conversa: o WhatsApp do passageiro e a conta comercial
    do assistente. As respostas vêm do agente do backend (POST /api/chat).
    Mobile-first: no celular uma tela por vez; a partir de 1024px lado a lado. */
-import { useEffect, useMemo, useState } from "react";
-import { mobilidadeAgent } from "./chat/mobilidade";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { buscarNotificacoes, mobilidadeAgent, simularCicloVigilia, simularEventoNaRota, usuarioId, type SupressaoGuardiao, type VigiliaAtiva } from "./chat/mobilidade";
 import { useConversation } from "./chat/useConversation";
 import { readContextFromLocation, type View } from "./context";
 import { BusinessScreen } from "./screens/BusinessScreen";
@@ -30,6 +30,40 @@ export function App() {
   const api = useConversation(mobilidadeAgent, agentCtx, { humanApproval: false, scope: "mobilidade" });
   const wide = useWide();
   const [view, setView] = useState<View>(ctx.view);
+  const [vigilia, setVigilia] = useState<VigiliaAtiva | null>(null);
+  const [suprimidas, setSuprimidas] = useState<SupressaoGuardiao[]>([]);
+
+  const sincronizar = useCallback(async () => {
+    const uid = usuarioId();
+    const pacote = await buscarNotificacoes(uid);
+    setVigilia(pacote.vigilia);
+    setSuprimidas(pacote.suprimidas_guardiao);
+    if (pacote.notificacoes.length) {
+      api.receberProativa(
+        pacote.notificacoes.map((n) => ({
+          body: { kind: "texto" as const, text: n.texto },
+          quicks: n.quicks,
+        })),
+      );
+    }
+  }, [api]);
+
+  /* Polling leve de notificações proativas + status da Vigília e Guardião. */
+  useEffect(() => {
+    void sincronizar();
+    const timer = setInterval(() => { void sincronizar(); }, 3000);
+    return () => clearInterval(timer);
+  }, [sincronizar]);
+
+  const dispararCiclo = async () => {
+    await simularCicloVigilia(usuarioId());
+    await sincronizar();
+  };
+
+  const dispararEventoRota = async () => {
+    await simularEventoNaRota(usuarioId());
+    await sincronizar();
+  };
 
   const effective: Exclude<View, "ambos">[] =
     view === "ambos" && wide ? ["cliente", "business"] : view === "ambos" ? ["cliente"] : [view];
@@ -59,6 +93,12 @@ export function App() {
           ))}
         </nav>
         <div className="wa-topbar-acts">
+          <button type="button" className="wa-ghost" onClick={() => { void dispararCiclo(); }} title="Simula a chegada da janela de aviso da vigília (Fluxo 2)">
+            Simular vigília
+          </button>
+          <button type="button" className="wa-ghost" onClick={() => { void dispararEventoRota(); }} title="Simula um desvio bloqueante homologado na sua rota ativa e propõe alternativa (Fluxo 3)">
+            Simular evento na rota
+          </button>
           <button type="button" className="wa-ghost" disabled={api.conversation.typing} onClick={api.reiniciar}>
             Reiniciar
           </button>
@@ -69,8 +109,17 @@ export function App() {
       </div>
 
       <p className="wa-banner">
-        Simulação: nenhuma mensagem sai pelo WhatsApp. As respostas vêm do assistente de mobilidade (IA), que consulta o GPS
-        ao vivo dos ônibus da SMTR, o GTFS e o modelo de previsão de chegada. Respostas levam alguns segundos.
+        {vigilia ? (
+          <>
+            <strong>
+              {vigilia.estado === "EMBARCADO" ? "🚌 EMBARCADO" : vigilia.estado === "CANCELADA" ? "⏹️ CANCELADA" : "🟢 Vigília ativa"}
+            </strong>
+            {" · "}Linha <strong>{vigilia.linha}</strong> ({vigilia.ponto_embarque}) · Estado: <code>{vigilia.estado}</code>
+            {suprimidas.length > 0 && ` · Guardião suprimiu ${suprimidas.length} aviso(s) (${suprimidas[suprimidas.length - 1].motivo_guardiao})`}
+          </>
+        ) : (
+          "⚪ Sem vigília ativa — informe sua origem/destino no chat ou clique em 'Simular vigília' / 'Simular evento na rota' para testar."
+        )}
       </p>
 
       <main className={`wa-stage${effective.length > 1 ? " is-pair" : ""}`}>

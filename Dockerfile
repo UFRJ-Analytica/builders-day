@@ -24,6 +24,7 @@ WORKDIR /app
 COPY backend/requirements.txt backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt
 COPY backend ./backend
+RUN mkdir -p /app/entregas
 COPY --from=web /app/frontend/dist ./frontend/dist
 COPY --from=zap /app/whatsapp_interface/dist ./whatsapp_interface/dist
 # O wasm vai comprimido uma vez aqui; o FastAPI entrega o .gz pronto.

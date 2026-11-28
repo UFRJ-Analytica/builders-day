@@ -37,6 +37,29 @@ export function Cadastro() {
     e.preventDefault();
     gravarSessao({ papel: 'cliente', convidado: false, cliente: c });
     api.cadastrar(c);
+    try {
+      const chave = 'mobilidade-usuario-id';
+      let uid = localStorage.getItem(chave);
+      if (!uid) {
+        uid = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2);
+        localStorage.setItem(chave, uid);
+      }
+      void api.salvarPerfilAgente(uid, {
+        nome: c.nome,
+        celular: c.celular,
+        bairro: c.bairro,
+        logradouro: c.logradouro,
+        casa_lat: c.lat,
+        casa_lon: c.lon,
+        linhas_preferidas: c.linhas,
+        horario_ida: c.horarioIda,
+        horario_volta: c.horarioVolta,
+        receber_whatsapp: c.alertasWhatsapp,
+        acessibilidade: c.acessibilidade,
+      });
+    } catch {
+      /* ignora se localStorage indisponível */
+    }
     nav('/app/mapa');
   };
 

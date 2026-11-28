@@ -1,0 +1,25 @@
+{
+ "u-mid": {
+  "id_vigilia": "vig-fa8b4b",
+  "usuario_id": "u-mid",
+  "linha": "557",
+  "origem": {
+   "nome": "Posto 4",
+   "lat": -22.97,
+   "lon": -43.186
+  },
+  "destino": {
+   "nome": "Centro",
+   "lat": -22.9,
+   "lon": -43.17
+  },
+  "ponto_embarque": "Posto 4",
+  "horario_partida": "2026-11-28T15:51:06-03:00",
+  "t_disparo": 1795891266.518247,
+  "validade_ttl": 1795897266.518247,
+  "estado": "ONIBUS_PROXIMO",
+  "ultimo_eta_min": 12,
+  "rota_alternativa_proposta": null,
+  "criada_em": "2026-11-28T15:41:06-03:00"
+ }
+}

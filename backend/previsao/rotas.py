@@ -73,10 +73,11 @@ class Planejador:
             v = self.ex.pontos_perto(la, lo, RAIO_BALDEACAO); self._viz[stop_id] = v
         return v
 
-    def planeja(self, lat_a, lon_a, lat_b, lon_b, raio_m=RAIO_MAX, max_opcoes=5, linhas_preferidas=None, instante=None):
+    def planeja(self, lat_a, lon_a, lat_b, lon_b, raio_m=RAIO_MAX, max_opcoes=5, linhas_preferidas=None, instante=None, linhas_evitadas=None):
         """instante: epoch da partida desejada; None = agora. Para horário futuro sem ônibus visível,
         a espera vem do intervalo programado (estimativa, decisão D1)."""
         agora = self.fonte.agora(); T = max(agora, instante or agora)
+        evitar = set(map(str, linhas_evitadas or []))
         perto_a = dict(self.ex.pontos_perto(lat_a, lon_a, raio_m)[:400])
         perto_b = dict(self.ex.pontos_perto(lat_b, lon_b, raio_m)[:400])
         if not perto_a or not perto_b:
@@ -135,6 +136,7 @@ class Planejador:
                 if len(c["pernas"]) != n_pernas: continue
                 chave = tuple(self.ex.linha.get(p[0], ("",))[0] for p in c["pernas"])
                 if chave in vistos: continue
+                if evitar and any(l in evitar for l in chave): continue
                 vistos.add(chave); usados += 1
                 o = self._detalha(c, T)
                 if o["disponivel"]: opcoes.append(o)  # sem serviço agora: fica de fora (decisão P1)

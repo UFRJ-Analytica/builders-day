@@ -26,6 +26,8 @@ export interface ConversationApi {
   enviarCliente(text: string, tag?: string): void;
   /** Envia como operador na tela do WhatsApp Business; não dispara o roteiro. */
   enviarEmpresa(text: string): void;
+  /** Injeta mensagens proativas vindas do Motor de Vigília / CCO (Fluxos 2 e 3). */
+  receberProativa(replies: { body: Body; quicks?: import("./types").Quick[] }[]): void;
   reiniciar(): void;
   limpar(): void;
   gerarSugestao(): void;
@@ -184,6 +186,19 @@ export function useConversation(agent: WhatsAppAgent, ctx: AgentContext, options
     patch((current) => ({ ...current, assistant: undefined, messages: [...current.messages, message("empresa", { kind: "texto", text: trimmed })] }));
   }, [patch]);
 
+  const receberProativa = useCallback((replies: { body: Body; quicks?: import("./types").Quick[] }[]) => {
+    if (!replies.length || ref.current.conversation.optOut) return;
+    patch((current) => {
+      const novas = replies.map((r) => message("empresa", r.body));
+      const last = replies[replies.length - 1];
+      return {
+        ...current,
+        quicks: last?.quicks ?? current.quicks,
+        messages: [...current.messages, ...novas],
+      };
+    });
+  }, [patch]);
+
   const reiniciar = useCallback(() => {
     if (!human && running.current) return;
     generation.current += 1;
@@ -200,7 +215,7 @@ export function useConversation(agent: WhatsAppAgent, ctx: AgentContext, options
   }, [commit, scope, human]);
 
   return useMemo(
-    () => ({ conversation: snapshot.conversation, enviarCliente, enviarEmpresa, reiniciar, limpar, gerarSugestao, editarSugestao, aprovarSugestao, descartarSugestao }),
-    [snapshot.conversation, enviarCliente, enviarEmpresa, reiniciar, limpar, gerarSugestao, editarSugestao, aprovarSugestao, descartarSugestao],
+    () => ({ conversation: snapshot.conversation, enviarCliente, enviarEmpresa, receberProativa, reiniciar, limpar, gerarSugestao, editarSugestao, aprovarSugestao, descartarSugestao }),
+    [snapshot.conversation, enviarCliente, enviarEmpresa, receberProativa, reiniciar, limpar, gerarSugestao, editarSugestao, aprovarSugestao, descartarSugestao],
   );
 }

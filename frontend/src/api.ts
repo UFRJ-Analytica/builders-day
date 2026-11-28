@@ -40,8 +40,10 @@ export type Meta = { t0: number; t1: number; dia: string; linhas: number; veicul
 
 export type Chegada = { ponto: string; t: number; veiculo: string; shape_id: string };
 
+export type TipoEvento = 'comboio' | 'buraco' | 'desvio' | 'atraso' | 'viagem_nao_saiu';
+
 export type Evento = {
-  tipo: 'comboio' | 'buraco';
+  tipo: TipoEvento;
   servico: string;
   destino: string;
   ponto: string;
@@ -51,6 +53,62 @@ export type Evento = {
   t: number;
   intervalo_min: number;
   mediana_min: number;
+};
+
+export type DecisaoHumana = 'aceitou' | 'rejeitou' | 'ajustou';
+
+export type ItemTriagem = {
+  id_evento: string;
+  detectado_em: string;
+  tipo: TipoEvento;
+  servico: string;
+  destino: string;
+  stop_id: string;
+  ponto_nome: string;
+  lon: number;
+  lat: number;
+  t: number;
+  descricao: string;
+  evidencia: string;
+  confianca_detector: number;
+  avaliado_em: string;
+  modelo_triagem: string;
+  confianca_triagem: number;
+  recomendacao: 'avisar' | 'nao_avisar';
+  texto_sugerido: string;
+  justificativa: string;
+  decisao_humana: DecisaoHumana | null;
+  operador: string;
+  decidido_em: string;
+  texto_final: string;
+  homologado_para_aviso: boolean;
+  origem_deteccao?: 'ao_vivo' | 'historico' | 'simulado';
+};
+
+export type StatusMonitoramento = {
+  ativo: boolean;
+  ciclos_executados: number;
+  ultimo_ciclo_em: string | null;
+  detectados_ao_vivo: number;
+};
+
+export type MetricasTriagem = {
+  total: number;
+  pendentes: number;
+  decididos: number;
+  aceitos: number;
+  ajustados: number;
+  rejeitados: number;
+  homologados_avisar: number;
+  detectados_ao_vivo?: number;
+  taxa_concordancia_pct: number | null;
+  meta_concordancia_pct: number;
+};
+
+export type RespostaTriagem = {
+  metricas: MetricasTriagem;
+  monitoramento?: StatusMonitoramento;
+  itens: ItemTriagem[];
 };
 
 type VeiculoBruto = { id: string; s: string; d: number[] };
@@ -128,6 +186,43 @@ export const api = {
   })(),
   cadastrar: (cliente: unknown) =>
     fetch('/api/clientes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cliente) }).catch(() => undefined),
+  salvarPerfilAgente: (uid: string, perfil: Record<string, unknown>) =>
+    fetch(`/api/usuarios/${encodeURIComponent(uid)}/perfil`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(perfil),
+    }).catch(() => undefined),
+  triagem: async (): Promise<RespostaTriagem> => {
+    const r = await fetch('/api/triagem', { cache: 'no-store' });
+    if (!r.ok) throw new Error(`/triagem: HTTP ${r.status}`);
+    return r.json() as Promise<RespostaTriagem>;
+  },
+  avaliarTriagem: async (idEvento: string): Promise<{ item: ItemTriagem; metricas: MetricasTriagem }> => {
+    const r = await fetch(`/api/triagem/${encodeURIComponent(idEvento)}/avaliar`, { method: 'POST' });
+    if (!r.ok) throw new Error(`Falha ao avaliar com IA (HTTP ${r.status})`);
+    return r.json() as Promise<{ item: ItemTriagem; metricas: MetricasTriagem }>;
+  },
+  decidirTriagem: async (
+    idEvento: string,
+    body: { decisao_humana: DecisaoHumana; operador: string; papel: 'gestor' | 'cliente'; texto_final?: string },
+  ): Promise<{ item: ItemTriagem; metricas: MetricasTriagem }> => {
+    const r = await fetch(`/api/triagem/${encodeURIComponent(idEvento)}/decidir`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error(`Falha ao registrar decisão (HTTP ${r.status})`);
+    return r.json() as Promise<{ item: ItemTriagem; metricas: MetricasTriagem }>;
+  },
+  simularEvento: async (body?: { tipo?: TipoEvento; servico?: string; destino?: string; ponto_nome?: string }): Promise<{ item: ItemTriagem; metricas: MetricasTriagem }> => {
+    const r = await fetch('/api/triagem/simular', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body ?? {}),
+    });
+    if (!r.ok) throw new Error(`Falha ao simular evento (HTTP ${r.status})`);
+    return r.json() as Promise<{ item: ItemTriagem; metricas: MetricasTriagem }>;
+  },
 };
 
 export type GeoJSON = {

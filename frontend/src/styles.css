@@ -244,6 +244,35 @@ a:hover { text-decoration: underline; }
 .etiqueta { display: inline-flex; align-items: center; gap: 5px; font: 700 11.5px/1 var(--rio-font); text-transform: uppercase; letter-spacing: .4px; padding: 5px 8px; border-radius: 3px; }
 .etiqueta--comboio { background: #FFF3D1; color: #8A6100; }
 .etiqueta--buraco { background: #FDE3E0; color: #A1281C; }
+.etiqueta--desvio { background: #FCE1F3; color: #8A155E; }
+.etiqueta--atraso { background: #FFECD1; color: #9A4D00; }
+.etiqueta--viagem_nao_saiu { background: #E9E2FF; color: #4A238C; }
+
+.triagem-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.triagem-header__acoes { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.triagem-vivo-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: #E1F5EA; color: #136B3A; font: 700 12px/1 var(--rio-font); }
+.triagem-vivo-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; border-radius: 3px; background: #136B3A; color: #fff; font: 800 10.5px/1 var(--rio-font); letter-spacing: .4px; }
+.triagem-casa-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 3px; background: #E3F2FD; color: #0B5394; font: 700 11.5px/1 var(--rio-font); }
+.triagem-erro { margin-top: 12px; padding: 10px 14px; border-radius: 4px; background: #FDE3E0; color: #A1281C; font-size: 13.5px; }
+.triagem-lista { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+.triagem-card { border: 1px solid var(--rio-line); border-radius: 6px; background: #fff; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.triagem-card.is-decidido { background: #FAFCFF; border-color: #D2E1F5; }
+.triagem-card__topo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13.5px; }
+.triagem-meta { color: var(--rio-muted); font-size: 12.5px; }
+.triagem-rec { margin-left: auto; font: 700 11.5px/1 var(--rio-font); padding: 5px 8px; border-radius: 3px; }
+.triagem-rec--avisar { background: #E3F2FD; color: #0B5394; }
+.triagem-rec--nao_avisar { background: #F1F3F5; color: #495057; }
+.triagem-status { font: 700 11px/1 var(--rio-font); padding: 5px 8px; border-radius: 3px; }
+.triagem-status--aceitou { background: #E1F5EA; color: #136B3A; }
+.triagem-status--ajustou { background: #FFF3D1; color: #8A6100; }
+.triagem-status--rejeitou { background: #FDE3E0; color: #A1281C; }
+.triagem-card__corpo { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; color: var(--rio-text-2); }
+.triagem-evidencia, .triagem-justificativa { margin: 0; line-height: 19px; }
+.triagem-label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--rio-text-footer); margin-top: 4px; }
+.triagem-texto { width: 100%; border: 1px solid #C5CAD1; border-radius: 4px; padding: 8px 10px; font: 400 13.5px/19px var(--rio-font); color: var(--rio-text); resize: vertical; }
+.triagem-acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding-top: 4px; }
+.rio-btn--perigo { background: #fff; color: #A1281C; border: 1.5px solid #D9534F; }
+.rio-btn--perigo:hover { background: #FDE3E0; }
 .resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-top: 20px; }
 .resumo .kpi { box-shadow: none; border: 1px solid var(--rio-line); border-top-width: 3px; }
 .vazio { color: var(--rio-muted); font-size: 13px; padding: 4px 0; }

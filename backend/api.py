@@ -26,6 +26,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import mapa
+from agente.vigilia import MotorVigilia
+from eventos import DetectorContinuo, ServicoTriagem
 
 from previsao.ao_vivo import FonteAoVivo
 from previsao.extras import carrega_extras
@@ -42,13 +44,14 @@ if os.environ.get("REPLAY_GPS"):
 else:
     fonte.inicia()
 planejador = Planejador(rede, extras, carrega_tempos("tempos.json"), fonte)
+motor_vigilia = MotorVigilia(planejador)
 
 _agente = None
 def agente():
     global _agente
     if _agente is None:
         from agente.agente import Agente
-        _agente = Agente(planejador)
+        _agente = Agente(planejador, triagem=triagem, vigilia=motor_vigilia)
     return _agente
 
 
@@ -57,6 +60,27 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 app.add_middleware(GZipMiddleware, minimum_size=1024)  # frota e rede têm alguns MB de JSON
 print("mapa: %d linhas, %d veículos, %d eventos" % mapa.carrega())
 app.include_router(mapa.router)
+
+import json as _json, threading as _threading, time as _time
+triagem = ServicoTriagem(
+    eventos_brutos=_json.loads(mapa._fixos["eventos"]),
+    meta=_json.loads(mapa._fixos["meta"]),
+)
+detector_continuo = DetectorContinuo(planejador, triagem)
+
+def _inicia_monitoramento_continuo(intervalo_s: int = 30):
+    def _laco():
+        _time.sleep(5)
+        while True:
+            try:
+                detector_continuo.executar_passo()
+                motor_vigilia.executar_ciclo(forcar_agora=False)
+            except Exception:
+                pass
+            _time.sleep(intervalo_s)
+    _threading.Thread(target=_laco, daemon=True, name="monitoramento-continuo").start()
+
+_inicia_monitoramento_continuo(int(os.environ.get("INTERVALO_DETECTOR_S", "30")))
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENGINE = os.environ.get("MAP_SDK_ENGINE", os.path.join(RAIZ, "backend", "map-sdk", "engine"))
@@ -74,7 +98,8 @@ class Mensagem(BaseModel):
 @app.get("/api/saude")
 def saude():
     return {"ok": True, "modo": "replay" if fonte.replay else "ao_vivo", "instante": fonte.agora(),
-            "veiculos": len(fonte.regs), "ultima_atualizacao": fonte.ultima_atualizacao, "erro": fonte.ultimo_erro}
+            "veiculos": len(fonte.regs), "ultima_atualizacao": fonte.ultima_atualizacao, "erro": fonte.ultimo_erro,
+            "monitoramento": detector_continuo.status()}
 
 
 @app.post("/api/chat")
@@ -99,7 +124,172 @@ def geocodificar(endereco: str):
 @app.get("/api/usuarios/{uid}")
 def usuario(uid: str):
     u = agente().usuario(uid)
-    return {"perfil": u["perfil"], "pedidos": u["pedidos"]}
+    return {"perfil": u["perfil"], "pedidos": u["pedidos"], "vigilia": motor_vigilia.obter_vigilia(uid)}
+
+
+class PerfilUsuarioBody(BaseModel):
+    nome: str | None = None
+    celular: str | None = None
+    bairro: str | None = None
+    logradouro: str | None = None
+    casa_lat: float | None = None
+    casa_lon: float | None = None
+    horario_ida: str | None = None
+    horario_volta: str | None = None
+    receber_whatsapp: bool | None = None
+    acessibilidade: bool | None = None
+    linhas_preferidas: list[str] | None = None
+
+
+@app.post("/api/usuarios/{uid}/perfil")
+def salvar_perfil_usuario(uid: str, body: PerfilUsuarioBody):
+    ag = agente()
+    with ag.trava:
+        u = ag.usuario(uid)
+        dados = {k: v for k, v in body.model_dump().items() if v is not None}
+        u["perfil"].update(dados)
+        ag._salva()
+        return {"ok": True, "perfil": u["perfil"]}
+
+
+class DecisaoHumanaBody(BaseModel):
+    decisao_humana: str
+    operador: str = "Operador CCO"
+    papel: str = "cliente"
+    texto_final: str | None = None
+
+
+class SimularEventoBody(BaseModel):
+    tipo: str = "desvio"
+    servico: str = "557"
+    destino: str = "Copacabana"
+    ponto_nome: str = "Av. Nossa Sra. de Copacabana"
+    descricao: str = ""
+    lon: float = -43.1865
+    lat: float = -22.9718
+
+
+@app.get("/api/triagem")
+def listar_triagem(status: str | None = None, tipo: str | None = None, servico: str | None = None):
+    return {
+        "metricas": triagem.metricas(),
+        "monitoramento": detector_continuo.status(),
+        "itens": triagem.listar(status=status, tipo=tipo, servico=servico),
+    }
+
+
+@app.post("/api/triagem/{id_evento}/avaliar")
+def avaliar_triagem(id_evento: str):
+    try:
+        item = triagem.avaliar_com_llm(id_evento)
+        return {"item": item, "metricas": triagem.metricas()}
+    except KeyError as e:
+        raise HTTPException(404, str(e))
+    except Exception as e:
+        raise HTTPException(500, f"Falha na avaliação com IA: {e}")
+
+
+@app.post("/api/triagem/{id_evento}/decidir")
+def decidir_triagem(id_evento: str, body: DecisaoHumanaBody):
+    if body.papel != "gestor":
+        raise HTTPException(403, "Apenas gestores podem aceitar, ajustar ou rejeitar eventos.")
+    try:
+        item, metricas = triagem.decidir(id_evento, body.decisao_humana, body.operador, body.texto_final)
+        notificacoes = motor_vigilia.processar_evento_homologado(item) if item.get("homologado_para_aviso") else []
+        return {"item": item, "metricas": metricas, "notificacoes_disparadas": len(notificacoes)}
+    except KeyError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class AcaoVigiliaBody(BaseModel):
+    acao: str
+
+
+def _garantir_vigilia(usuario_id: str) -> dict:
+    vig = motor_vigilia.obter_vigilia(usuario_id)
+    if vig is not None:
+        return vig
+    perfil = agente().usuario(usuario_id)["perfil"]
+    linha = str((perfil.get("linhas_preferidas") or ["557"])[0])
+    casa_lat = float(perfil.get("casa_lat") or -22.9686)
+    casa_lon = float(perfil.get("casa_lon") or -43.1861)
+    ponto = perfil.get("logradouro") or perfil.get("bairro") or "Ponto próximo à sua casa"
+    return motor_vigilia.criar_vigilia(
+        usuario_id,
+        origem={"nome": ponto, "lat": casa_lat, "lon": casa_lon},
+        destino={"nome": "Centro", "lat": -22.9068, "lon": -43.1729},
+        linha=linha,
+        ponto_embarque=ponto,
+    )
+
+
+@app.get("/api/notificacoes/{usuario_id}")
+def notificacoes_usuario(usuario_id: str):
+    return motor_vigilia.consumir_notificacoes(usuario_id)
+
+
+@app.post("/api/vigilias/{usuario_id}/acao")
+def acao_vigilia(usuario_id: str, body: AcaoVigiliaBody):
+    return motor_vigilia.aplicar_acao_usuario(usuario_id, body.acao)
+
+
+@app.post("/api/vigilias/{usuario_id}/ciclo")
+def ciclo_vigilia(usuario_id: str, forcar: bool = True):
+    _garantir_vigilia(usuario_id)
+    enviadas = motor_vigilia.executar_ciclo(usuario_id=usuario_id, forcar_agora=forcar)
+    return {"enviadas": len(enviadas), "vigilia": motor_vigilia.obter_vigilia(usuario_id)}
+
+
+@app.post("/api/vigilias/{usuario_id}/simular-evento")
+def simular_evento_na_rota(usuario_id: str):
+    """Cria um evento bloqueante de desvio na rota ativa (usando casa/origem), homologa como CCO Demo e dispara rota alternativa."""
+    vig = _garantir_vigilia(usuario_id)
+    origem = vig.get("origem") or {}
+    linha = str(vig["linha"])
+    ponto = vig.get("ponto_embarque") or origem.get("nome") or "Ponto da sua rota"
+    lat = float(origem.get("lat") or -22.9686)
+    lon = float(origem.get("lon") or -43.1861)
+    ev = triagem.simular_evento(
+        tipo="desvio",
+        servico=linha,
+        destino=(vig.get("destino") or {}).get("nome", "Destino"),
+        ponto_nome=ponto,
+        descricao=f"Desvio bloqueante simulado na linha {linha} próximo a {ponto}",
+        lon=lon,
+        lat=lat,
+    )
+    decidido, _ = triagem.decidir(ev["id_evento"], "aceitou", "CCO (Simulação Demo)")
+    notifs = motor_vigilia.processar_evento_homologado(decidido)
+    return {
+        "ok": True,
+        "evento": decidido,
+        "notificacoes_disparadas": len(notifs),
+        "vigilia": motor_vigilia.obter_vigilia(usuario_id),
+    }
+
+
+@app.get("/api/vigilias")
+def listar_vigilias():
+    return {"vigilias": motor_vigilia.listar_vigilias(), "suprimidas_guardiao": motor_vigilia.guardiao.suprimidas[-20:]}
+
+
+@app.post("/api/triagem/simular")
+def simular_evento(body: SimularEventoBody):
+    try:
+        item = triagem.simular_evento(
+            tipo=body.tipo,
+            servico=body.servico,
+            destino=body.destino,
+            ponto_nome=body.ponto_nome,
+            descricao=body.descricao,
+            lon=body.lon,
+            lat=body.lat,
+        )
+        return {"item": item, "metricas": triagem.metricas()}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 # ---------- arquivos estáticos (registrados por último: as rotas /api têm prioridade) ----------

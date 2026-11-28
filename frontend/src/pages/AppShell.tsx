@@ -18,6 +18,20 @@ const MENU = [
 
 const iniciais = (nome: string) => nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
 
+function obterUsuarioId(): string {
+  const chave = 'mobilidade-usuario-id';
+  try {
+    let id = localStorage.getItem(chave);
+    if (!id) {
+      id = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2);
+      localStorage.setItem(chave, id);
+    }
+    return id;
+  } catch {
+    return 'anonimo';
+  }
+}
+
 export function AppShell() {
   const { pagina = 'mapa' } = useParams();
   const nav = useNavigate();
@@ -32,6 +46,25 @@ export function AppShell() {
       .then(([meta, resumo, eventos]) => setBase({ meta, resumo, eventos }))
       .catch((e) => setFalha(String(e.message ?? e)));
   }, []);
+
+  /* Sincroniza dados de "casa" e preferências da sessão com o backend do Agente. */
+  useEffect(() => {
+    if (!sessao) return;
+    const c = sessao.cliente;
+    void api.salvarPerfilAgente(obterUsuarioId(), {
+      nome: c.nome,
+      celular: c.celular,
+      bairro: c.bairro,
+      logradouro: c.logradouro,
+      casa_lat: c.lat,
+      casa_lon: c.lon,
+      linhas_preferidas: c.linhas,
+      horario_ida: c.horarioIda,
+      horario_volta: c.horarioVolta,
+      receber_whatsapp: c.alertasWhatsapp,
+      acessibilidade: c.acessibilidade,
+    });
+  }, [sessao]);
 
   const setEstado = useCallback((f: (e: EstadoMapa) => EstadoMapa) => setEstadoBruto((e) => (e ? f(e) : e)), []);
 
@@ -58,7 +91,12 @@ export function AppShell() {
                 <m.icone size={19} /> <span>{m.rotulo}</span>
               </NavLink>
             ))}
-            <a href="/whatsapp/" target="_blank" rel="noreferrer" title="Assistente no WhatsApp (simulado)">
+            <a
+              href={`/whatsapp/?nome=${encodeURIComponent(sessao.cliente.nome || 'Passageiro')}&uid=${encodeURIComponent(obterUsuarioId())}`}
+              target="_blank"
+              rel="noreferrer"
+              title="Assistente no WhatsApp (simulado)"
+            >
               <MessageCircle size={19} /> <span>Assistente</span>
             </a>
           </nav>
@@ -81,7 +119,7 @@ export function AppShell() {
               )}
               {pagina === 'eventos' && (
                 <Eventos
-                  meta={base.meta} eventos={base.eventos} resumo={base.resumo} minhas={estado.linhas}
+                  sessao={sessao} meta={base.meta} eventos={base.eventos} resumo={base.resumo} minhas={estado.linhas}
                   verNoMapa={(e) => {
                     nav('/app/mapa');
                     setEstado((a) => ({ ...a, linhas: a.linhas.includes(e.servico) ? a.linhas : [...a.linhas, e.servico], tocando: true, vel: 10 }));

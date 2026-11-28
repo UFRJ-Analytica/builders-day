@@ -65,9 +65,22 @@ GPUI_MAPS=~/Documents/kognilabs/gpui-maps ./scripts/build-engine.sh
 cargo run --release -- ingest ~/Documents/kognilabs/analytica/builders-day-rio/mobilidade
 ```
 
+## Arquitetura Agêntica, Verificador Humano e Roteiro de Teste
+
+- **Especificação completa:** [SPEC.md](SPEC.md) · **Guia detalhado de execução e mocks:** [COMO_RODAR.md](COMO_RODAR.md) · **Planos incrementais:** [docs/planos/README.md](docs/planos/README.md)
+- **Fluxos implementados:**
+  1. **Fluxo 1 (Agente Conversacional — WhatsApp/Web):** Colhe origem, destino, horário de partida e preferências, consulta o modelo de ETA (`backend/previsao/`), checa eventos ativos (`consultar_eventos_ativos`) e ativa a **Vigília**.
+  2. **Fluxo 2 (Vigília Proativa + Guardião Determinístico):** Dispara previsão de chegada com botões rápidos (`[Já peguei]`, `[Não vou mais]`). O **Guardião** (código puro, sem LLM) suprime qualquer aviso após o estado `EMBARCADO`.
+  3. **Fluxo 3 (Nível 3 — Agente de Triagem + Verificador Humano CCO):** Na tela `/app/eventos`, o operador revisa candidatos dos 5 tipos de evento da SMTR avaliados pelo Modelo B (LLM), clica em `Aceitar`, `Ajustar` ou `Rejeitar`, grava em `entregas/decisoes.csv` (medindo concordância IA × Operador, meta ≥ 85%) e dispara automaticamente o alerta homologado + **rota alternativa** para passageiros impactados no `/whatsapp/`.
+
+### Como testar rapidamente (Jurados / Local)
+1. **Teste Mock E2E no terminal (sem chave de API):** `cd backend && py -3.11 demo_mock.py`
+2. **Servidor unificado em Modo Mock:** `cd backend && MODO_MOCK=1 uvicorn api:app --host 0.0.0.0 --port 8000`
+3. Abra `http://localhost:8000/whatsapp/` (crie vigília na linha `557` e clique em `Simular vigília`) e `http://localhost:8000/` → **Gestor → Eventos** (homologue o desvio da `557` e veja a rota alternativa `550` chegar no WhatsApp).
+
 ## API
 
-Além das rotas abaixo: `POST /api/chat`, `GET /api/rotas`, `GET /api/geocodificar`, `GET /api/saude` (ver `backend/readme.md`).
+Além das rotas abaixo: `POST /api/chat`, `GET /api/rotas`, `GET /api/geocodificar`, `GET /api/saude`, `GET /api/triagem`, `POST /api/triagem/{id}/avaliar`, `POST /api/triagem/{id}/decidir`, `GET /api/notificacoes/{uid}`, `POST /api/vigilias/{uid}/acao`, `POST /api/usuarios/{uid}/perfil` (ver `backend/readme.md` e `COMO_RODAR.md`).
 
 | Rota | O que devolve |
 | --- | --- |
@@ -81,4 +94,4 @@ Além das rotas abaixo: `POST /api/chat`, `GET /api/rotas`, `GET /api/geocodific
 | `GET /api/eventos` | comboios e buracos de intervalo detectados |
 | `POST /api/clientes` | guarda o cadastro (memória; POC) |
 
-Os dados são de sábado, 21/11/2026, 10h–11h30. O "tempo real" do mapa é o replay dessa janela.
+Os dados são de sábado, 21/11/2026, 10h–11h30. O "tempo real" do mapa é o replay dessa janela. Fonte dos dados: **SMTR, Prefeitura do Rio de Janeiro**.
