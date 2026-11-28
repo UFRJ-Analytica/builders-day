@@ -70,30 +70,124 @@ Abra <https://builders-day-production-9b4068f6.up.railway.app/>. Não precisa de
 
 **Princípio:** o código determinístico mede, projeta e protege, e nunca alucina. Os agentes interpretam linguagem, julgam contexto e explicam. O humano decide o que vira alerta público.
 
+
+## 2. Desenho Geral do Sistema (Arquitetura de Produção no Railway)
+
 ```mermaid
-flowchart LR
-    subgraph Det["Código determinístico"]
-        ETA["Previsão de chegada<br/>traçado + tempos típicos + fator ao vivo"]
-        ROT["Planejador A→B<br/>diretas e 1 baldeação"]
-        DET["Detector de eventos (30 s)"]
-        GUARD["Guardião da vigília<br/>bloqueia pós-embarque e spam"]
+%%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': 'Inter, sans-serif', 'fontSize': '14px', 'lineColor': '#64748b'}}}%%
+flowchart TB
+    classDef user fill:#f1f5f9,stroke:#475569,stroke-width:2px,color:#0f172a
+    classDef front fill:#eff6ff,stroke:#2563eb,stroke-width:2px,color:#1e3a8a
+    classDef back fill:#eef2ff,stroke:#4f46e5,stroke-width:2px,color:#312e81
+    classDef data fill:#f0fdf4,stroke:#16a34a,stroke-width:2px,color:#14532d
+    classDef ai fill:#faf5ff,stroke:#9333ea,stroke-width:2px,color:#581c87
+    classDef store fill:#fffbeb,stroke:#d97706,stroke-width:2px,color:#78350f
+
+    subgraph Usuarios["Usuários"]
+        PASS(["Passageiro<br/>(Cidadão)"]):::user
+        GEST(["Gestor CCO<br/>(Verificador Humano)"]):::user
     end
-    subgraph IA["Agentes (DeepSeek via OpenRouter)"]
-        CONV["Agente conversacional<br/>geocodificar, planejar_viagem,<br/>consultar_eventos_ativos, salvar_preferencias,<br/>registrar_pedido, atualizar_status_vigilia"]
-        TRI["Agente de triagem<br/>confiança, justificativa, texto sugerido"]
+
+    subgraph Frontends["Interfaces Web · Railway"]
+        WEB["<b>Portal Web</b> (React + Vite)<br/>Mapa 3D · Alertas · Fila CCO"]:::front
+        WAPP["<b>WhatsApp Simulado</b> (React + Vite)<br/>Chat · Vigília · Quick Replies"]:::front
     end
-    OP(["Operador SMTR<br/>aceitar / ajustar / rejeitar"])
-    DET --> TRI --> OP
-    OP -->|decisoes.csv| GUARD
-    CONV <--> ETA
-    CONV <--> ROT
-    CONV --> GUARD
-    GUARD --> PASS(["WhatsApp do passageiro"])
+
+    subgraph Servicos["Backends · Railway"]
+        RUST["<b>map-sdk</b> (Rust + Axum + Wasm)<br/>Motor de Mapa, Linhas e Frota"]:::back
+        PY["<b>API Central</b> (Python + FastAPI)<br/>Chat · Rotas · Triagem · Vigílias"]:::back
+    end
+
+    subgraph Externos["Dados SMTR Rio & IA"]
+        GTFS[("GTFS Planejado<br/>Shapes, Paradas, Frequências")]:::data
+        GPS[("GPS Ao Vivo (GTFS-RT)<br/>ou Replay Histórico")]:::data
+        LLM{{"OpenRouter LLM<br/>DeepSeek v4.1 Flash"}}:::ai
+    end
+
+    subgraph Persistencia["Estado & Auditoria"]
+        DEC[("decisoes.csv<br/>Auditoria N3 · Meta >= 85%")]:::store
+        VIG[("vigilias.json / usuarios.json<br/>Estado da Jornada")]:::store
+    end
+
+    PASS -->|Mapa & Alertas| WEB
+    PASS -->|Chat & Push| WAPP
+    GEST -->|Triagem CCO| WEB
+
+    WEB -->|Proxy Mapa| RUST
+    WEB -->|Proxy Triagem/Alertas| PY
+    WAPP -->|Proxy Chat/Vigília| PY
+
+    PY <--> GTFS
+    PY <--> GPS
+    PY <--> LLM
+    PY --> DEC
+    PY <--> VIG
 ```
 
+---
+
+## 3. Arquitetura de Agentes, Código Determinístico e Verificador Humano
+
+> **Princípio Central:** *O código determinístico mede, projeta no traçado e protege (nunca alucina); os agentes de IA interpretam linguagem natural, julgam contexto e explicam; o humano detém a soberania de aprovação de alertas públicos.*
+
+### 3.1 Fluxo de Triagem e Soberania Humana (CCO)
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': 'Inter, sans-serif', 'fontSize': '14px', 'lineColor': '#64748b'}}}%%
+flowchart LR
+    classDef det fill:#eff6ff,stroke:#2563eb,stroke-width:2px,color:#1e3a8a
+    classDef ai fill:#faf5ff,stroke:#9333ea,stroke-width:2px,color:#581c87
+    classDef human fill:#ecfdf5,stroke:#059669,stroke-width:2.5px,color:#064e3b
+    classDef store fill:#fffbeb,stroke:#d97706,stroke-width:2px,color:#78350f
+
+    DET["<b>M2: Detector Contínuo (30s)</b><br/>Atraso · Desvio · Buraco · Comboio<br/><i>(Código Puro)</i>"]:::det
+    AG_TRIA{{"<b>Agente de Triagem (N3)</b><br/>Calibra confiança, justifica<br/>e sugere texto <i>(LLM)</i>"}}:::ai
+    VH{{"<b>Verificador Humano (CCO)</b><br/>Aceitar · Ajustar · Rejeitar<br/><i>(Restrito a Gestor · HTTP 403)</i>"}}:::human
+    DEC[("entregas/decisoes.csv<br/>Auditoria N3")]:::store
+    HOM["Eventos Homologados<br/><i>(Liberados para Agente M4 e Vigília)</i>"]:::det
+
+    DET -->|Candidato + Evidência| AG_TRIA
+    AG_TRIA -->|Recomendação + Texto| VH
+    VH -->|Registra Decisão| DEC
+    VH -->|Aprova Alerta Público| HOM
+```
+
+### 3.2 Fluxo Conversacional, Vigília Proativa e Guardião
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': 'Inter, sans-serif', 'fontSize': '14px', 'lineColor': '#64748b'}}}%%
+flowchart LR
+    classDef det fill:#eff6ff,stroke:#2563eb,stroke-width:2px,color:#1e3a8a
+    classDef ai fill:#faf5ff,stroke:#9333ea,stroke-width:2px,color:#581c87
+    classDef guard fill:#fff7ed,stroke:#ea580c,stroke-width:2px,color:#7c2d12
+    classDef out fill:#f1f5f9,stroke:#475569,stroke-width:2px,color:#0f172a
+
+    PASS_IN(["Passageiro<br/>(Chat)"]):::out
+    AG_CONV{{"<b>Agente Conversacional (M4)</b><br/>6 Tools: Geo, Rotas, Eventos,<br/>Preferências e Vigília <i>(LLM)</i>"}}:::ai
+
+    subgraph Motores["Motores Determinísticos (Código Puro)"]
+        ETA["<b>M1: Preditor ETA</b><br/>Traçado + Histórico + Tempo Real"]:::det
+        ROT["<b>M3: Planejador A→B</b><br/>Diretas · 1 Baldeação · Filtros"]:::det
+    end
+
+    subgraph Protecao["Vigília & Proteção (Código Puro)"]
+        MOT["<b>Motor de Vigília</b><br/>Planejada → Aguardando →<br/>Próximo → Embarcado"]:::guard
+        GUARD{{"<b>Guardião Fail-Closed</b><br/>Bloqueia pós-embarque,<br/>TTL expirado e spam"}}:::guard
+    end
+
+    PASS_OUT(["WhatsApp do<br/>Passageiro"]):::out
+
+    PASS_IN <--> AG_CONV
+    AG_CONV <--> Motores
+    AG_CONV -->|Cria/Atualiza Vigília| MOT
+    MOT -.->|Consulta| Motores
+    MOT -->|Validação obrigatória| GUARD
+    GUARD -->|Push + Quick Replies| PASS_OUT
+```
+---
 **Onde entra a decisão humana.** Nenhum alerta chega ao público sem passar pelo operador. O agente de triagem só recomenda. O operador aceita, ajusta o texto ou rejeita, e só gestores podem decidir (a API devolve HTTP 403 para os demais). Cada decisão é gravada no formato da SMTR, o que permite medir onde a IA erra.
 
-**Como os agentes trabalham.** O agente conversacional decide sozinho quais ferramentas chamar e em que ordem: pergunta o horário quando falta, geocodifica, planeja, checa eventos e só então abre a vigília. O agente de triagem recebe o evento com a evidência do GPS e devolve recomendação, confiança e texto, para revisão humana.
+**Como os agentes trabalham.** O agente conversacional decide sozinho quais ferramentas chamar e em que ordem: pergunta o horário quando falta, geocodifica, planeja, checa eventos e só então abre a vigília. A vigília é a manutenção do estado do passageiro, além do acompanhamento do atraso e informações de eventos que podem fazer sentido na comunicação ao passageiro. O agente de triagem recebe o evento com a evidência do GPS e devolve recomendação, confiança e texto, para revisão humana.
 
 **Serviços no Railway** (cada um com seu `railway.json`, build pelo Railpack):
 
