@@ -50,7 +50,7 @@ export function Landing() {
       <div className="numeros">
         <div className="numero"><strong>{meta ? meta.linhas : '—'}</strong><span>linhas com traçado do GTFS</span></div>
         <div className="numero"><strong>{meta ? meta.veiculos.toLocaleString('pt-BR') : '—'}</strong><span>veículos com GPS na janela</span></div>
-        <div className="numero"><strong>6</strong><span>estilos de mapa, 2D, 3D e globo</span></div>
+        <div className="numero"><strong>3</strong><span>estilos de mapa, 2D, 3D e globo</span></div>
         <div className="numero"><strong>100%</strong><span>mapa em Rust, rodando no navegador</span></div>
       </div>
     </Pagina>

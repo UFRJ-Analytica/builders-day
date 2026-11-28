@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, Edit3, Home, MapPinned, Plus, Radio, Search, Sparkles, Users, X } from 'lucide-react';
 import { api, hora, type DecisaoHumana, type Evento, type ItemTriagem, type LinhaResumo, type Meta, type MetricasTriagem, type StatusMonitoramento, type TipoEvento } from '../api';
+import { aoVivo } from '../api';
 import { Selo } from '../components/RioChrome';
-import { BAIRROS, gravarSessao, type Sessao } from '../session';
+import { gravarSessao, type Sessao } from '../session';
 
 function distanciaMetros(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371000;
@@ -444,6 +445,46 @@ export function Eventos({
   );
 }
 
+/** Bairro digitado livremente; a busca cobre todos os bairros do Rio (geocodificação OpenStreetMap). */
+function BuscaBairro({ valor, aoEscolher }: { valor: string; aoEscolher: (b: { bairro: string; lat: number; lon: number }) => void }) {
+  const [texto, setTexto] = useState(valor);
+  const [opcoes, setOpcoes] = useState<{ nome: string; lat: number; lon: number }[]>([]);
+  const [estado, setEstadoBusca] = useState<'' | 'buscando' | 'vazio'>('');
+  const buscar = async () => {
+    const q = texto.trim();
+    if (q.length < 2) return;
+    setEstadoBusca('buscando');
+    try {
+      const r = await aoVivo.geocodificar(q);
+      setOpcoes(r.slice(0, 5));
+      setEstadoBusca(r.length ? '' : 'vazio');
+    } catch {
+      setOpcoes([]);
+      setEstadoBusca('vazio');
+    }
+  };
+  return (
+    <div className="campo">
+      <label htmlFor="c-bairro">Bairro</label>
+      <div style={{ display: 'flex', gap: 6 }}>
+        <input id="c-bairro" value={texto} placeholder="Digite o bairro (ex.: Méier)" onChange={(e) => setTexto(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void buscar(); } }} />
+        <button type="button" className="rio-btn rio-btn--outline rio-btn--pequeno" onClick={() => void buscar()}>{estado === 'buscando' ? 'Buscando…' : 'Buscar'}</button>
+      </div>
+      {estado === 'vazio' && <small style={{ color: '#A1281C' }}>Bairro não encontrado no Rio de Janeiro.</small>}
+      {opcoes.length > 0 && (
+        <div className="sugestoes" role="listbox">
+          {opcoes.map((o, i) => (
+            <button type="button" key={i} onClick={() => { const nome = o.nome.split(',')[0]; setTexto(nome); setOpcoes([]); aoEscolher({ bairro: nome, lat: o.lat, lon: o.lon }); }}>
+              {o.nome.split(',').slice(0, 3).join(',')}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Configuracoes({ sessao, aoSalvar }: { sessao: Sessao; aoSalvar: (s: Sessao) => void }) {
   const [c, setC] = useState(sessao.cliente);
   const [salvo, setSalvo] = useState(false);
@@ -483,12 +524,7 @@ export function Configuracoes({ sessao, aoSalvar }: { sessao: Sessao; aoSalvar: 
         <div className="grade-2">
           <div className="campo"><label htmlFor="c-nome">Nome</label><input id="c-nome" value={c.nome} onChange={(e) => mudar({ nome: e.target.value })} /></div>
           <div className="campo"><label htmlFor="c-cel">Celular (WhatsApp)</label><input id="c-cel" value={c.celular} onChange={(e) => mudar({ celular: e.target.value })} /></div>
-          <div className="campo">
-            <label htmlFor="c-bairro">Bairro</label>
-            <select id="c-bairro" value={c.bairro} onChange={(e) => { const b = BAIRROS.find((x) => x.bairro === e.target.value)!; mudar({ bairro: b.bairro, logradouro: b.logradouro, cep: b.cep, lon: b.lon, lat: b.lat }); }}>
-              {BAIRROS.map((b) => <option key={b.bairro}>{b.bairro}</option>)}
-            </select>
-          </div>
+          <BuscaBairro valor={c.bairro} aoEscolher={(b) => mudar(b)} />
           <div className="campo"><label htmlFor="c-log">Logradouro</label><input id="c-log" value={c.logradouro} onChange={(e) => mudar({ logradouro: e.target.value })} /></div>
         </div>
         <label className="marcar"><input type="checkbox" checked={c.alertasWhatsapp} onChange={(e) => mudar({ alertasWhatsapp: e.target.checked })} /> Receber avisos das minhas linhas pelo WhatsApp.</label>
