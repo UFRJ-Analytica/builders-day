@@ -20,9 +20,6 @@ export const ESTILOS = [
   { id: 'ruas', nome: 'Ruas', url: './open-streets-style.json', escuro: false, amostra: 'linear-gradient(135deg,#f7f3ea 0 45%,#f6c453 45% 55%,#8fd0f5 55%)' },
   { id: 'claro', nome: 'Claro', url: './open-light-style.json', escuro: false, amostra: 'linear-gradient(135deg,#fafafa 0 45%,#d9dde3 45% 55%,#cfe3f1 55%)' },
   { id: 'escuro', nome: 'Escuro', url: './open-dark-style.json', escuro: true, amostra: 'linear-gradient(135deg,#1c2028 0 45%,#3b4352 45% 55%,#0e1626 55%)' },
-  { id: 'liberty', nome: 'Liberty', url: './liberty-style.json', escuro: false, amostra: 'linear-gradient(135deg,#f3efe6 0 45%,#e9a03b 45% 55%,#a6cdf0 55%)' },
-  { id: 'relevo', nome: 'Relevo', url: './open-terrain-style.json', escuro: false, amostra: 'linear-gradient(135deg,#dfe8cf 0 45%,#a9c58c 45% 55%,#9cc7e8 55%)' },
-  { id: 'noturno', nome: 'Noturno', url: './open-swat-routes-dark-style.json', escuro: true, amostra: 'linear-gradient(135deg,#0b1220 0 45%,#12BBEF 45% 55%,#13335a 55%)' },
 ] as const;
 
 export type EstiloId = (typeof ESTILOS)[number]['id'];

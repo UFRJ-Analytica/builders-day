@@ -40,11 +40,15 @@ Para desenvolver o frontend com recarga: `cd frontend && MAP_SDK_URL=http://loca
 
 ## Deploy (Railway)
 
-Um serviço só, pelo `Dockerfile` da raiz (`railway.json` aponta para ele e para o healthcheck `/api/health`). O contêiner compila os dois frontends e sobe o FastAPI. Defina a variável `OPENROUTER_API_KEY` no serviço.
+Três serviços, cada um com o seu `railway.json` (Railpack):
 
-```bash
-railway init && railway up
-```
+| Serviço | Pasta | Início |
+| --- | --- | --- |
+| backend (FastAPI) | `backend/` | `uvicorn api:app --host :: --port $PORT` · defina `OPENROUTER_API_KEY` |
+| map-sdk (Rust) | `backend/map-sdk/` | `./bin/map-sdk serve` |
+| frontend (Vite) | `frontend/` | `npm run start`, repassando `/api/*` e `/engine` (ver `frontend/vite.config.ts`, `MAP_SDK_URL` e `BACKEND_URL`) |
+
+O backend FastAPI também serve sozinho as rotas do mapa, o `/engine` e os frontends compilados (`frontend/dist`, `whatsapp_interface/dist`), útil para rodar tudo em uma porta localmente.
 
 ## Sobre o erro `xcrun: unable to find utility "metal"`
 

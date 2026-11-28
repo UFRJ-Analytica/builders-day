@@ -22,6 +22,7 @@ class FonteAoVivo:
         self.rede, self.extras, self.intervalo_s = rede, extras, intervalo_s
         self.regs = collections.defaultdict(list); self.trava = threading.Lock()
         self.ultima_atualizacao = None; self.ultimo_erro = None; self.replay = None
+        self.movimento = {}  # id_veiculo -> (velocidade km/h, rumo graus) informados pelo GTFS-RT
 
     # ---------- ao vivo ----------
     def _shape_do_veiculo(self, trip_id, route_id, direction_id, lat, lon):
@@ -48,6 +49,8 @@ class FonteAoVivo:
             s = self._shape_do_veiculo(v.trip.trip_id, v.trip.route_id, v.trip.direction_id, lat, lon)
             serv = self.extras.linha.get(s, ("",))[0] if s else ""
             novos[vid] = (t, lat, lon, s, t, serv)
+            if v.position.HasField("speed"):
+                self.movimento[vid] = (round(v.position.speed * 3.6), round(v.position.bearing))
         with self.trava:
             for vid, r in novos.items():
                 lst = self.regs[vid]

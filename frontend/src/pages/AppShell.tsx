@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, useNavigate, useParams } from 'react-router-dom';
-import { CalendarClock, LogOut, Map as MapIcon, MessageCircle, Route, Settings } from 'lucide-react';
+import { CalendarClock, LogOut, Map as MapIcon, MessageCircle, PanelRightClose, Route, Settings, SlidersHorizontal } from 'lucide-react';
 import { api, type Evento, type LinhaResumo, type Meta } from '../api';
 import { Marca, TopBar } from '../components/RioChrome';
 import { MapStage } from '../map/MapStage';
@@ -39,6 +39,8 @@ export function AppShell() {
   const [estado, setEstadoBruto] = useState<EstadoMapa | null>(() => (sessao ? estadoInicial(sessao) : null));
   const [base, setBase] = useState<{ meta: Meta; resumo: LinhaResumo[]; eventos: Evento[] } | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
+  /** Painel de configurações do mapa: fechado por padrão, aberto pelo botão sobre o mapa. */
+  const [painelAberto, setPainelAberto] = useState(false);
   const acoes = useRef<AcoesMapa | null>(null);
 
   useEffect(() => {
@@ -109,11 +111,16 @@ export function AppShell() {
           </div>
         </aside>
 
-        <div className="palco">
+        <div className={`palco${painelAberto && pagina === 'mapa' ? ' palco--painel' : ''}`}>
           {base ? (
             <>
               <MapStage sessao={sessao} meta={base.meta} resumo={base.resumo} eventos={base.eventos} estado={estado} setEstado={setEstado} acoes={acoes} visivel={pagina === 'mapa'} />
-              <Painel sessao={sessao} resumo={base.resumo} estado={estado} setEstado={setEstado} acoes={acoes} />
+              {pagina === 'mapa' && (
+                <button className="painel-botao" onClick={() => setPainelAberto((a) => !a)} aria-expanded={painelAberto} aria-controls="painel-mapa">
+                  {painelAberto ? <PanelRightClose size={16} /> : <SlidersHorizontal size={16} />} {painelAberto ? 'Fechar' : 'Configurações do mapa'}
+                </button>
+              )}
+              {painelAberto && <Painel sessao={sessao} resumo={base.resumo} estado={estado} setEstado={setEstado} acoes={acoes} />}
               {pagina === 'rotas' && (
                 <Rotas resumo={base.resumo} minhas={estado.linhas} verNoMapa={(s) => { nav('/app/mapa'); acoes.current?.focarLinha(s); }} />
               )}
@@ -122,8 +129,8 @@ export function AppShell() {
                   sessao={sessao} meta={base.meta} eventos={base.eventos} resumo={base.resumo} minhas={estado.linhas}
                   verNoMapa={(e) => {
                     nav('/app/mapa');
-                    setEstado((a) => ({ ...a, linhas: a.linhas.includes(e.servico) ? a.linhas : [...a.linhas, e.servico], tocando: true, vel: 10 }));
-                    acoes.current?.irPara(e.lon, e.lat, 15.2, e.t - 90);
+                    setEstado((a) => ({ ...a, modo: 'linhas', linhas: a.linhas.includes(e.servico) ? a.linhas : [...a.linhas, e.servico] }));
+                    acoes.current?.irPara(e.lon, e.lat, 15.2);
                   }}
                 />
               )}

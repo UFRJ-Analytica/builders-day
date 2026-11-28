@@ -1,0 +1,5 @@
+# O Railway (Railpack/Nixpacks) lê este arquivo para escolher o Rust.
+# Sem ele o build usou o 1.84, que não compila dependências com edition 2024.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"

@@ -22,17 +22,12 @@ const CAMADAS: { k: keyof Camadas; rotulo: string; nota?: string; soCliente?: bo
   { k: 'onibus', rotulo: 'Ônibus das linhas', nota: 'ao vivo' },
   { k: 'pontos', rotulo: 'Pontos de parada' },
   { k: 'casa', rotulo: 'Minha casa e meu ponto', soCliente: true },
-  { k: 'frota', rotulo: 'Frota inteira da cidade', nota: '4 mil veículos' },
-  { k: 'rede', rotulo: 'Rede completa de linhas', nota: '494 linhas' },
 ];
 
 const KPIS: { k: keyof Kpis; rotulo: string; soCliente?: boolean }[] = [
-  { k: 'frota', rotulo: 'Frota em operação' },
   { k: 'ativos', rotulo: 'Ônibus nas linhas' },
   { k: 'velocidade', rotulo: 'Velocidade média' },
   { k: 'proximo', rotulo: 'Próximo ônibus no meu ponto', soCliente: true },
-  { k: 'intervalo', rotulo: 'Intervalo mediano' },
-  { k: 'eventos', rotulo: 'Comboios e buracos' },
 ];
 
 const VISOES: { id: Visao; rotulo: string; icone: JSX.Element }[] = [
@@ -60,7 +55,7 @@ export function Painel({
   const kpi = (k: keyof Kpis, v: boolean) => setEstado((e) => ({ ...e, kpis: { ...e.kpis, [k]: v } }));
 
   return (
-    <aside className="painel" aria-label="Controles do mapa">
+    <aside className="painel" id="painel-mapa" aria-label="Controles do mapa">
       <div className="painel__topo">
         <h2>Mapa</h2>
         <p>{cliente ? 'Suas linhas, seu ponto e os ônibus em movimento.' : 'Operação da frota e indicadores por linha.'}</p>
@@ -123,19 +118,6 @@ export function Painel({
         {CAMADAS.filter((c) => !c.soCliente || cliente).map((c) => (
           <Alternar key={c.k} rotulo={c.rotulo} nota={c.nota} valor={estado.camadas[c.k]} aoMudar={(v) => camada(c.k, v)} />
         ))}
-        <div className="rotulo" style={{ margin: '10px 0 6px' }}>Colorir ônibus e rede por</div>
-        <div className="segmentos" role="group" aria-label="Cor dos ônibus">
-          <button aria-pressed={estado.corFrota === 'linha'} onClick={() => setEstado((e) => ({ ...e, corFrota: 'linha' }))}>Linha</button>
-          <button aria-pressed={estado.corFrota === 'velocidade'} onClick={() => setEstado((e) => ({ ...e, corFrota: 'velocidade' }))}>Velocidade</button>
-        </div>
-        {estado.corFrota === 'velocidade' && (
-          <div className="legenda">
-            <span><i style={{ background: '#0BB975' }} />Fluindo</span>
-            <span><i style={{ background: '#E5A100' }} />Lento</span>
-            <span><i style={{ background: '#D93A2B' }} />Parado</span>
-            <span><i style={{ background: '#85868C' }} />Sem dado</span>
-          </div>
-        )}
       </section>
 
       <section className="grupo">
