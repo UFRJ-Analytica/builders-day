@@ -11,11 +11,12 @@ const alvo = (url: string) => ({ target: url, changeOrigin: true });
 // mas uma URL pública do Railway só é roteada com o Host certo.
 const mapa = alvo(process.env.MAP_SDK_URL ?? 'http://localhost:8080');
 const backend = alvo(process.env.BACKEND_URL ?? 'http://localhost:8000');
-// O WhatsApp simulado é outro serviço (whatsapp_interface), servido na raiz:
-// /whatsapp/x daqui vira /x lá. Sem WHATSAPP_URL, cai no backend como antes.
-const whatsapp = process.env.WHATSAPP_URL
-  ? { ...alvo(process.env.WHATSAPP_URL), rewrite: (p: string) => p.replace(/^\/whatsapp/, '') || '/' }
-  : backend;
+// O WhatsApp simulado é outro serviço (whatsapp_interface, `npm run start`
+// na 8090), servido na raiz: /whatsapp/x daqui vira /x lá.
+const whatsapp = {
+  ...alvo(process.env.WHATSAPP_URL ?? 'http://localhost:8090'),
+  rewrite: (p: string) => p.replace(/^\/whatsapp/, '') || '/',
+};
 
 // A primeira chave que casa vence: as do FastAPI vêm antes do /api genérico.
 const proxy = {

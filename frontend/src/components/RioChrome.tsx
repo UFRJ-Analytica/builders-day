@@ -62,7 +62,7 @@ export function Footer() {
         </div>
         <div>
           <h4>Dados</h4>
-          <p>GTFS e GPS dos ônibus: SMTR. Janela de replay: sábado, 21/11/2026, 10h às 11h30.</p>
+          <p>GPS dos ônibus em tempo real: feed GTFS-Realtime da SMTR (<a href="https://dados.mobilidade.rio/gtfs/realtime/onibus/vehicle-positions" target="_blank" rel="noreferrer">dados.mobilidade.rio</a>), atualizado a cada 30 s. Linhas e pontos: GTFS da SMTR. Previsão de chegada: modelo treinado com o histórico de GPS da SMTR.</p>
         </div>
         <div>
           <h4>Mapa</h4>

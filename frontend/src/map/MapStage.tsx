@@ -218,6 +218,9 @@ export function MapStage({
   // ---- GPS ao vivo: linhas visíveis a cada 15 s, frota a cada 30 s ------------
   const chaveLinhas = linhasVisiveis.join(',');
   useEffect(() => {
+    // Linha desmarcada: seus ônibus saem do mapa na hora, sem esperar a próxima leitura do GPS.
+    const manter = new Set(linhasVisiveisRef.current);
+    for (const [id, m] of sel.current) if (!manter.has(m.v.servico)) sel.current.delete(id);
     let vivo = true;
     const ler = async () => {
       const linhas = linhasVisiveisRef.current;
@@ -318,7 +321,7 @@ export function MapStage({
     const c = ctl.current;
     if (!pronto || !c) return;
     const { camadas, linhas } = estado;
-    for (const n of ['rede', 'sel-borda', 'sel', 'rota-pe', 'rota-borda', 'rota']) c.remover(n);
+    for (const n of ['rede', 'sel-borda', 'sel', 'rota-pe', 'rota-borda', 'rota', 'pontos-borda', 'pontos']) c.remover(n);
 
     if (camadas.rede && rede && !modoRota) {
       c.linhas(
@@ -410,7 +413,7 @@ export function MapStage({
     }
     c.marcadores(m);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pronto, estado.camadas.casa, casa?.lon, casa?.lat, alvo, meuPonto, modoRota, opcao, rota.origem, rota.destino]);
+  }, [pronto, estado.camadas.casa, casa?.lon, casa?.lat, sessao.cliente, alvo, meuPonto, modoRota, opcao, rota.origem, rota.destino]);
 
   // ---- estilo e câmera ------------------------------------------------------
   const primeiroEstilo = useRef(true);
