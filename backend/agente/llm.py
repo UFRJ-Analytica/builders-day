@@ -6,8 +6,13 @@ o detector de eventos e a recomendação de rotas.
 
 Configuração (variáveis de ambiente ou arquivo backend/.env):
     OPENROUTER_API_KEY   chave da conta no OpenRouter (obrigatória)
-    OPENROUTER_MODEL     id do modelo no OpenRouter (padrão: deepseek/deepseek-chat)
+    OPENROUTER_MODEL     id do modelo no OpenRouter (padrão: deepseek/deepseek-v4.1-flash-1017)
     OPENROUTER_TIMEOUT   segundos por requisição (padrão: 60)
+    OPENROUTER_REASONING liga o raciocínio do modelo (padrão: 1)
+
+Com o raciocínio ligado, a mensagem do assistente volta com `reasoning_details`.
+Ela deve ser devolvida sem alteração no histórico, para o modelo continuar o raciocínio
+de onde parou; `RespostaLLM.mensagem` já guarda a mensagem crua para isso.
 
 Uso:
     from agente.llm import ClienteLLM
@@ -19,7 +24,7 @@ import json, os, time, urllib.error, urllib.request
 from dataclasses import dataclass, field
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
-MODELO_PADRAO = "deepseek/deepseek-chat"
+MODELO_PADRAO = "deepseek/deepseek-v4.1-flash-1017"
 
 
 def _carrega_env():
@@ -60,16 +65,20 @@ class ClienteLLM:
         self.modelo = modelo or os.environ.get("OPENROUTER_MODEL", MODELO_PADRAO)
         self.timeout = float(timeout or os.environ.get("OPENROUTER_TIMEOUT", 60))
         self.tentativas = tentativas
+        self.raciocinio = os.environ.get("OPENROUTER_REASONING", "1") not in ("0", "false", "False", "")
         if not self.chave:
             raise ErroLLM("Defina OPENROUTER_API_KEY no ambiente ou em backend/.env")
 
-    def chat(self, mensagens, ferramentas=None, temperatura=0.3, max_tokens=1024):
+    def chat(self, mensagens, ferramentas=None, temperatura=None, max_tokens=None):
         """Envia o histórico e devolve RespostaLLM.
 
         mensagens: lista no formato OpenAI ({"role": "system"|"user"|"assistant"|"tool", "content": ...}).
         ferramentas: lista de {"type": "function", "function": {"name", "description", "parameters"}}.
         """
-        corpo = {"model": self.modelo, "messages": mensagens, "temperature": temperatura, "max_tokens": max_tokens}
+        corpo = {"model": self.modelo, "messages": mensagens}
+        if temperatura is not None: corpo["temperature"] = temperatura
+        if max_tokens is not None: corpo["max_tokens"] = max_tokens
+        if self.raciocinio: corpo["reasoning"] = {"enabled": True}
         if ferramentas:
             corpo["tools"] = ferramentas; corpo["tool_choice"] = "auto"
         dados = self._post(corpo)
@@ -82,7 +91,10 @@ class ClienteLLM:
             try: args = json.loads(c["function"].get("arguments") or "{}")
             except json.JSONDecodeError: args = {}
             chamadas.append(ChamadaFerramenta(c["id"], c["function"]["name"], args))
-        return RespostaLLM(msg.get("content") or "", chamadas, msg, dados.get("usage", {}))
+        # devolvida ao histórico sem alteração, incluindo reasoning_details e tool_calls
+        historico = {k: v for k, v in msg.items() if k in ("role", "content", "tool_calls", "reasoning_details")}
+        historico.setdefault("role", "assistant")
+        return RespostaLLM(msg.get("content") or "", chamadas, historico, dados.get("usage", {}))
 
     def _post(self, corpo):
         req = urllib.request.Request(

@@ -117,7 +117,7 @@ Os arquivos de dados grandes ficam fora do Git, numa pasta `data/` no `.gitignor
 
 ## Inconsistências e dúvidas em aberto
 
-D1 a D5 foram decididas pela Luísa em 28/11; D6 a D15 seguem em aberto e podem ser respondidas durante a construção.
+D1 a D15 foram decididas pela Luísa em 28/11; as pendências P1 a P3 surgiram dessas respostas.
 
 **Decididas**
 
@@ -127,17 +127,20 @@ D1 a D5 foram decididas pela Luísa em 28/11; D6 a D15 seguem em aberto e podem 
 | D2. Demo fora da janela do treino | Generalizar o modelo de sábado de manhã para os outros horários | Os tempos típicos viram uma base; o GPS recente da própria linha corrige a velocidade no horário da consulta |
 | D3. Tipo do ônibus | Desconsiderar; todos são ônibus paradores ou VLT | Preferências ficam por linha; sem filtro de tipo |
 | D4. Dados do usuário | Definidos dentro da plataforma, durante o uso do app | O agente colhe e grava o perfil na conversa; nada vem pré-carregado |
-| D5. Interface web | A Luísa vai subir no GitHub; é só uma simulação que mostra as mensagens entre agente e usuário | O backend expõe as mensagens do agente para essa tela; sem integração real com WhatsApp |
+| D5. Interface web | A Luísa vai subir no GitHub; é só uma simulação que mostra as mensagens entre agente e usuário | O backend expõe as mensagens do agente para essa tela |
+| D6. Entrada de A e B | A = localização atual (placeholder); B = endereço digitado | Geocodificação do endereço de B para latitude e longitude |
+| D7. Rotas | Com baldeação; até 3 km a pé; mostrar também rotas não disponíveis | Busca de rotas com uma troca de linha; ver P1 |
+| D8. Vários pares dia-horário | Datas avulsas | Sem recorrência |
+| D9. WhatsApp | Só simulado, sem integração real | Igual a D5 |
+| D10. Atraso | Em relação ao horário programado | Ver P2 para as linhas por frequência |
+| D11. Operador da triagem | Outro agente de IA | Ver P3: o desafio pede uma pessoa |
+| D12. Modelo de IA | OpenRouter, `deepseek/deepseek-v4.1-flash-1017`, com raciocínio ligado | `reasoning_details` devolvido sem alteração no histórico |
+| D13. Deploy | A Luísa faz | O código precisa de instruções de execução claras |
+| D14. Horizonte | Mostrar a previsão com aviso de menor precisão | Aviso para previsões além de 20 min |
+| D15. Prioridade | M1 + M3 + M4 com o fluxo "agora"; horário marcado e outros eventos como bônus | Ordem de corte se faltar tempo |
 
-**Definições do produto**
+**Pendências novas**
 
-- [ ] **D6. Entrada de A e B.** O usuário digita endereço, nome do ponto, envia localização ou clica no mapa? Endereço livre exige um serviço de geocodificação externo.
-- [ ] **D7. "Ponto mais próximo de A até B".** Só linhas diretas, ou também rotas com baldeação? Qual a distância máxima a pé até o ponto?
-- [ ] **D8. Vários pares dia-horário.** São datas avulsas, ou também recorrência ("todo dia útil às 8h")?
-- [ ] **D9. WhatsApp.** Fica só a simulação na web, ou quer integração real (exige conta Meta ou Twilio e aprovação, difícil até 17h30)?
-- [ ] **D10. Definição dos eventos.** Como 485 das 494 linhas são por frequência, não há horário de tabela por ponto. "Atraso" é em relação ao intervalo programado, ao tempo típico do histórico ou à previsão anterior? Quais eventos entram nesta entrega?
-- [ ] **D11. Triagem (Nível 3).** Entra nesta entrega? Se entrar, quem da equipe é o operador e qual segundo modelo faz a triagem?
-- [x] **D12. Modelo de IA e chaves.** Decidido: OpenRouter com um modelo DeepSeek. Chave em `OPENROUTER_API_KEY`, modelo em `OPENROUTER_MODEL`.
-- [ ] **D13. Deploy.** Qual plataforma (Render, Railway, Fly, Vercel, outra) e quem cria as contas? Eu não crio contas nem faço deploy sem o seu ok.
-- [ ] **D14. Horizonte da previsão.** O desafio mede até 20 min e 15 pontos à frente. Para um ônibus mais longe que isso, mostramos a previsão com aviso de menor precisão, ou só "próximo ônibus em mais de 20 min"?
-- [ ] **D15. Prioridade até 17h30.** Se faltar tempo, qual a ordem de corte? Minha sugestão é garantir M1 + M3 + M4 com o fluxo "agora" e deixar horário marcado e eventos além de comboio e buraco como bônus.
+- [ ] **P1.** O que é "rota não disponível": linha que liga A a B mas não tem ônibus circulando agora, ou rota com ponto a mais de 3 km?
+- [ ] **P2.** 485 das 494 linhas são por frequência e não têm horário por ponto. Para elas, atraso = intervalo real entre ônibus maior que o intervalo programado em `frequencies.txt`?
+- [ ] **P3.** O README do desafio diz que o operador do Nível 3 é "uma pessoa do time" e que os jurados conferem que houve uma pessoa decidindo. Um agente de IA como operador perde esse ponto. Mantém a IA ou vira IA sugere e pessoa decide?
