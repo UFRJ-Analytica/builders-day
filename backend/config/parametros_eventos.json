@@ -1,0 +1,121 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "descricao": "Definicao e Parametrizacao dos Eventos Operacionais, Grau de Confianca e Politicas de Triagem - SMTR Rio",
+  "versao": "1.1.0",
+
+  "comboio": {
+    "descricao": "Dois ou mais veiculos da mesma linha e sentido operando excessivamente proximos",
+    "max_headway_sec": 120,
+    "max_distancia_shape_m": 300.0,
+    "min_velocidade_kmh": 5.0,
+    "cooldown_sec": 300,
+    "politica_envio_publico": "nao_avisar",
+    "min_confianca_avisar": 0.90,
+    "confianca": {
+      "base": 0.85,
+      "psi_muito_proximo_40s": 1.00,
+      "psi_medio_80s": 0.90,
+      "psi_limite_120s": 0.78,
+      "limite_inferior": 0.40,
+      "limite_superior": 0.98
+    },
+    "fonte_referencia": "SMTR Guia linha-557: comboio e intervalo menor que 2 minutos no mesmo ponto"
+  },
+
+  "buraco": {
+    "descricao": "Espacamento temporal excessivo entre passagens consecutivas na mesma parada",
+    "fator_mediana": 2.0,
+    "fator_planejado": 1.8,
+    "min_intervalo_absoluto_sec": 720,
+    "tamanho_janela_passagens": 10,
+    "cooldown_sec": 600,
+    "politica_envio_publico": "avisar",
+    "min_confianca_avisar": 0.65,
+    "confianca": {
+      "base": 0.82,
+      "psi_severo_3x": 1.00,
+      "psi_alto_2_5x": 0.90,
+      "psi_medio_2x": 0.80,
+      "psi_moderado": 0.65,
+      "limite_inferior": 0.45,
+      "limite_superior": 0.98
+    },
+    "fonte_referencia": "SMTR Guia linha-557: buraco e intervalo maior que o dobro da mediana"
+  },
+
+  "desvio": {
+    "descricao": "Veiculo em servico comercial que se afasta do tracado oficial do GTFS",
+    "buffer_tolerancia_m": 60.0,
+    "min_afastamento_m": 100.0,
+    "afastamento_severo_m": 300.0,
+    "min_pings_consecutivos": 3,
+    "min_duracao_sec": 120,
+    "min_velocidade_kmh": 5.0,
+    "cooldown_sec": 600,
+    "politica_envio_publico": "avisar",
+    "min_confianca_avisar": 0.70,
+    "confianca": {
+      "base": 0.80,
+      "psi_severo_500m": 1.00,
+      "psi_alto_250m": 0.90,
+      "psi_medio_120m": 0.75,
+      "psi_baixo": 0.60,
+      "limite_inferior": 0.45,
+      "limite_superior": 0.98
+    },
+    "fonte_referencia": "SMTR DADOS.md e CHEGADAS.md: tolerancia de 60m para tracado; modelo-eventos.csv: desvio a mais de 300m"
+  },
+
+  "atraso": {
+    "descricao": "Retencao severa no percurso ou progressao significativamente inferior ao nominal",
+    "vel_max_retencao_kmh": 3.0,
+    "tempo_min_retencao_sec": 420,
+    "fator_tempo_nominal": 1.5,
+    "min_atraso_absoluto_sec": 600,
+    "cooldown_sec": 900,
+    "politica_envio_publico": "avisar",
+    "min_confianca_avisar": 0.70,
+    "confianca": {
+      "base": 0.78,
+      "psi_severo_20min": 1.00,
+      "psi_alto_15min": 0.90,
+      "psi_medio_10min": 0.80,
+      "psi_moderado": 0.65,
+      "limite_inferior": 0.40,
+      "limite_superior": 0.95
+    },
+    "fonte_referencia": "SMTR DADOS.md: velocidade mediana 15 km/h; stop_times.txt tempos relativos nominais"
+  },
+
+  "viagem_nao_saiu": {
+    "descricao": "Falta de partidas no terminal regulador ou veiculo retido sem iniciar viagem",
+    "raio_terminal_m": 250.0,
+    "fator_retencao_terminal": 2.5,
+    "fator_gap_terminal": 2.0,
+    "min_gap_absoluto_sec": 1200,
+    "cooldown_sec": 900,
+    "politica_envio_publico": "avisar",
+    "min_confianca_avisar": 0.70,
+    "confianca": {
+      "base": 0.82,
+      "psi_severo_2_5x": 1.00,
+      "psi_alto_2x": 0.90,
+      "psi_medio": 0.80,
+      "limite_inferior": 0.45,
+      "limite_superior": 0.96
+    },
+    "fonte_referencia": "frequencies.txt do GTFS e stops.txt seq 0: intervalo de despacho e ponto regulador"
+  },
+
+  "qualidade_sinal_e_penalidades": {
+    "descricao": "Pesos e penalidades que calibram a confianca conforme integridade de dados (DADOS.md)",
+    "taxa_persistencia_k": 0.6,
+    "penalidade_relogio_descalibrado": 0.30,
+    "penalidade_sem_shape_gtfs": 0.20,
+    "latencia_tolerancia_sec": 180,
+    "penalidade_latencia_por_minuto": 0.08,
+    "limite_inferior_geral": 0.40,
+    "limite_superior_geral": 0.98,
+    "fonte_referencia": "SMTR DADOS.md: relogio descalibrado (0.4%), repetidos (4.1%), sem shape (22%)"
+  }
+}
