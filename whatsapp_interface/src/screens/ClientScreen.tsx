@@ -9,8 +9,8 @@ export function ClientScreen({ api }: { api: ConversationApi }) {
   return (
     <PhoneFrame label="WhatsApp do cliente (simulado)">
       <ChatHeader
-        title="Ondaluz"
-        sub="conta comercial · simulada"
+        title="Assistente de ônibus · Rio"
+        sub="Monitor da Mobilidade · simulado"
         typing={conversation.typing}
         avatar="marca"
       />

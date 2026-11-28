@@ -2,7 +2,11 @@
 **/node_modules
 **/target
 **/dist
-whatsapp_interface
 frontend/assets
 **/*.wasm.gz
 **/.DS_Store
+**/__pycache__
+backend/.env
+backend/data/cache
+backend/data/usuarios.json
+entregas

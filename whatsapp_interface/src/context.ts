@@ -19,7 +19,7 @@ export interface AppContext {
 /** Contratos da carteira sintética; qualquer outro é recusado pelo motor local. */
 export const CONTRATOS = ["DEMO-001", "DEMO-BLOQUEADO", "DEMO-INEXISTENTE"] as const;
 
-export const DEFAULTS: AppContext = { view: "ambos", contrato: "DEMO-001", nome: "Maria", agente: "roteiro" };
+export const DEFAULTS: AppContext = { view: "ambos", contrato: "DEMO-001", nome: "Passageiro", agente: "roteiro" };
 /** Contrato da carteira fictícia fornecida usado pelo agente de IA quando a URL não traz um. */
 export const CONTRATO_IA = "4154074073";
 /** Contratos da carteira fictícia fornecida (10 dígitos), validados de novo pelo backend. */

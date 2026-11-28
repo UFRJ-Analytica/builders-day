@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, useNavigate, useParams } from 'react-router-dom';
-import { CalendarClock, LogOut, Map as MapIcon, Route, Settings } from 'lucide-react';
+import { CalendarClock, LogOut, Map as MapIcon, MessageCircle, Route, Settings } from 'lucide-react';
 import { api, type Evento, type LinhaResumo, type Meta } from '../api';
 import { Marca, TopBar } from '../components/RioChrome';
 import { MapStage } from '../map/MapStage';
@@ -58,6 +58,9 @@ export function AppShell() {
                 <m.icone size={19} /> <span>{m.rotulo}</span>
               </NavLink>
             ))}
+            <a href="/whatsapp/" target="_blank" rel="noreferrer" title="Assistente no WhatsApp (simulado)">
+              <MessageCircle size={19} /> <span>Assistente</span>
+            </a>
           </nav>
           <div className="lateral__pe">
             <div className="lateral__usuario">

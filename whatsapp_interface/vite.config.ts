@@ -10,7 +10,7 @@ const LOOPBACK = /^http:\/\/(127\.0\.0\.1|localhost):(\d{4,5})$/;
 const PORT = 5190;
 
 export default defineConfig(({ mode }) => {
-  const target = loadEnv(mode, ".", "").DESENROLA_API_TARGET ?? "http://127.0.0.1:18767";
+  const target = loadEnv(mode, ".", "").MOBILIDADE_API_TARGET ?? "http://127.0.0.1:8000";
   if (!LOOPBACK.test(target)) throw new Error(`Proxy permitido somente para loopback; recebido ${target}`);
   return {
     base: "./",

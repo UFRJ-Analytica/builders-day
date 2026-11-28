@@ -10,14 +10,14 @@ export function BusinessScreen({ api, nome, contrato, humanApproval = false }: {
   const assistant = conversation.assistant;
   const stale = assistant?.source !== conversation.messages.map(m => m.id).join("|");
   return (
-    <PhoneFrame label="WhatsApp Business do Desenrola.IA (simulado)">
+    <PhoneFrame label="WhatsApp Business do Monitor da Mobilidade (simulado)">
       <div className="wa-biz-strip">
-        <DesenrolaMark sub="WhatsApp Business · simulado" />
+        <DesenrolaMark sub="Assistente de mobilidade · simulado" />
         <span className="wa-biz-contract">{contrato}</span>
       </div>
       <ChatHeader
         title={nome}
-        sub={conversation.optOut ? "pediu para não ser contatado" : "cliente · carteira fictícia"}
+        sub={conversation.optOut ? "pediu para não ser contatado" : "passageiro"}
         typing={false}
         avatar="pessoa"
       />

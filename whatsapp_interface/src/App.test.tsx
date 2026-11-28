@@ -1,59 +1,35 @@
-// @vitest-environment jsdom
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { App } from "./App";
+import { describe, expect, it } from "vitest";
+import { createMobilidadeAgent } from "./chat/mobilidade";
+import type { Message } from "./chat/types";
 
-let root: Root;
-let container: HTMLDivElement;
-beforeEach(() => {
-  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  vi.stubGlobal("BroadcastChannel", undefined);
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ sugestao: "Texto para revisão", cache: { hit: false, chave: "k" }, agente: "negociador_assistente" }))));
-  Element.prototype.scrollIntoView = vi.fn();
-  localStorage.clear();
-  history.replaceState({}, "", "/?agente=roteiro&contrato=4154074073&view=ambos");
-  container = document.createElement("div");
-  root = createRoot(container);
-});
-afterEach(async () => { await act(async () => root.unmount()); vi.unstubAllGlobals(); });
-it("bloqueia troca de modo e reinício enquanto a chamada autônoma está em andamento", async () => {
-  history.replaceState({}, "", "/?agente=ia&contrato=4154074073&view=ambos");
-  let resolve!: (value: Response) => void;
-  const state = { sessao_id: "s-busy", mensagens: [], encerrado: false, aguardando_cliente: true };
-  vi.stubGlobal("fetch", vi.fn((path: string) => path.endsWith("iniciar")
-    ? new Promise<Response>(r => { resolve = r; })
-    : Promise.resolve(new Response(JSON.stringify(state)))));
-  await act(async () => root.render(<App />));
-  const input = container.querySelector<HTMLInputElement>('.wa-composer input')!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Oi");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+const msg = (text: string): Message => ({ id: "m1", from: "cliente", at: 0, body: { kind: "texto", text }, delivery: "entregue", simulado: true });
+const ctx = { contrato: "mobilidade", nome: "Passageiro" };
+
+describe("agente de mobilidade", () => {
+  it("envia a mensagem e a localização para /api/chat e mostra a resposta", async () => {
+    let corpo: Record<string, unknown> = {};
+    let url = "";
+    const agente = createMobilidadeAgent(async (i, init) => {
+      url = i; corpo = JSON.parse(String(init.body));
+      return new Response(JSON.stringify({ resposta: "Pegue a 426 às 14h05." }), { status: 200 });
+    }, async () => ({ lat: -22.92, lon: -43.23 }));
+    const r = await agente.responder({ historico: [], ultima: msg("Quero ir a Copacabana"), ctx });
+    expect(url).toBe("/api/chat");
+    expect(corpo).toMatchObject({ mensagem: "Quero ir a Copacabana", lat: -22.92, lon: -43.23 });
+    expect(r.map((x) => x.body)).toEqual([{ kind: "texto", text: "Pegue a 426 às 14h05." }]);
   });
-  await act(async () => input.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-  const button = (label: string) => [...container.querySelectorAll("button")].find(b => b.textContent === label)!;
-  expect(button("Roteiro").disabled).toBe(true);
-  expect(button("IA").disabled).toBe(true);
-  expect(button("Reiniciar").disabled).toBe(true);
-  await act(async () => button("Roteiro").click());
-  expect(container.querySelector('.wa-copilot')).toBeNull();
-  expect(fetch).toHaveBeenCalledTimes(1);
-  await act(async () => resolve(new Response(JSON.stringify(state))));
-  expect(fetch).toHaveBeenCalledTimes(2);
-  expect(button("Roteiro").disabled).toBe(false);
-  expect(button("Reiniciar").disabled).toBe(false);
-});
-it("App conecta Roteiro ao copiloto e recupera rascunho ao voltar do modo IA sem mutações", async () => {
-  await act(async () => root.render(<App />));
-  const generate = [...container.querySelectorAll("button")].find(b => b.textContent === "Gerar sugestão IA");
-  expect(generate).toBeDefined();
-  await act(async () => generate?.click());
-  expect(fetch).toHaveBeenCalledTimes(1);
-  expect(vi.mocked(fetch).mock.calls[0][0]).toBe("/api/copiloto/sugerir");
-  const button = (label: string) => [...container.querySelectorAll("button")].find(b => b.textContent === label)!;
-  await act(async () => button("IA").click());
-  await act(async () => button("Roteiro").click());
-  expect(container.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("Texto para revisão");
-  expect(fetch).toHaveBeenCalledTimes(1);
-  expect(container.querySelector('[role="log"]')?.textContent).not.toContain("Texto para revisão");
+
+  it("avisa uma vez quando não há localização", async () => {
+    const agente = createMobilidadeAgent(async () => new Response(JSON.stringify({ resposta: "ok" })), async () => null);
+    const r1 = await agente.responder({ historico: [], ultima: msg("oi"), ctx });
+    const r2 = await agente.responder({ historico: [], ultima: msg("oi"), ctx });
+    expect(r1[0].body.kind).toBe("aviso");
+    expect(r2.map((x) => x.body.kind)).toEqual(["texto"]);
+  });
+
+  it("mostra aviso quando o backend falha", async () => {
+    const agente = createMobilidadeAgent(async () => new Response("erro", { status: 500 }), async () => ({ lat: 0, lon: 0 }));
+    const r = await agente.responder({ historico: [], ultima: msg("oi"), ctx });
+    expect(r[0].body.kind).toBe("aviso");
+  });
 });

@@ -15,7 +15,7 @@ let seq = 0;
 export function DealXGlyph({ size = 24 }: { size?: number }) {
   const uid = `wx${(seq += 1)}`;
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" role="img" aria-label="DealX">
+    <svg width={size} height={size} viewBox="0 0 32 32" role="img" aria-label="Monitor da Mobilidade">
       <defs>
         <linearGradient id={`${uid}g`} x1="0" y1="32" x2="32" y2="0">
           <stop offset="0" stopColor="#00a354" />
@@ -51,7 +51,7 @@ export function DesenrolaMark({ sub }: { sub?: string }) {
     <span className="wa-mark">
       <span className="wa-mark-name">
         <DealXGlyph size={17} />
-        Deal<small>X</small>
+        Mobilidade<small> Rio</small>
       </span>
       {sub ? <span className="wa-mark-sub">{sub}</span> : null}
     </span>

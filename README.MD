@@ -1,33 +1,46 @@
 # Monitor da Mobilidade · Builders Day Rio
 
-Mapa vivo dos ônibus do Rio (Desafio 10 da SMTR): frontend React com a identidade da Prefeitura e um SDK de mapa em Rust.
+Mapa vivo dos ônibus do Rio (Desafio 10 da SMTR): frontend React com a identidade da Prefeitura, um assistente de IA no WhatsApp (simulado) que diz quando passa o próximo ônibus de A até B, e um backend FastAPI com o modelo de previsão de chegada.
+
+**Servidor único: FastAPI** (`backend/api.py`). Ele entrega a API do mapa (as mesmas rotas do antigo servidor Rust, lidas de `backend/map-sdk/data/bundle.json.gz`), a previsão de chegada, a busca de rotas, o agente conversacional, o motor do mapa (`/engine`), o frontend (`/`) e a simulação de WhatsApp (`/whatsapp/`). O código Rust de `backend/map-sdk` fica para regerar o bundle (`map-sdk ingest`).
+
+Especificação: [docs/especificacao.md](docs/especificacao.md). Detalhes do backend: [backend/readme.md](backend/readme.md).
 
 ```
 frontend/            React + Vite (landing gestor/cliente, login, cadastro, app com mapa)
-backend/map-sdk/     SDK de mapa em Rust
+whatsapp_interface/  simulação de WhatsApp: passageiro conversa com o assistente (POST /api/chat)
+backend/api.py       servidor FastAPI (tudo em uma porta)
+backend/mapa.py      rotas do mapa (/api/meta, /api/linhas, /api/frota, /api/eventos...)
+backend/previsao/    modelo de chegada, GTFS, GPS ao vivo (GTFS-RT), rotas A→B, geocodificação
+backend/agente/      agente (DeepSeek via OpenRouter) com ferramentas
+backend/map-sdk/     SDK de mapa em Rust (gera o bundle; não roda no deploy)
   src/               servidor (axum): /api, /engine, e o frontend compilado
   src/ingest.rs      GTFS + GPS do desafio -> data/bundle.json.gz
   engine/            motor gpui-maps compilado para wasm (commitado; vai direto no deploy)
   shell/             a ponte (JS) e a pele (CSS) da página do motor
   data/              bundle.json.gz: 494 linhas, 4.072 veículos, chegadas e eventos
-whatsapp_interface/  mock do WhatsApp (próxima etapa)
 ```
 
 ## Rodar
 
 ```bash
-# 1. servidor Rust (API + motor do mapa) em :8080
-cd backend/map-sdk && cargo run --release
+# 1. frontends (uma vez, ou a cada mudança)
+cd frontend && npm install && npm run build && cd ..
+cd whatsapp_interface && npm install && npx vite build && cd ..
 
-# 2. frontend em :5173 (repassa /api e /engine para :8080)
-cd frontend && npm install && npm run dev
+# 2. servidor (API + mapa + frontends) em http://localhost:8000
+cd backend
+pip install -r requirements.txt
+cp .env.example .env               # preencha OPENROUTER_API_KEY
+uvicorn api:app --port 8000
 ```
 
-Ou tudo em uma porta só, como em produção: `cd frontend && npm run build`, depois `cargo run --release` em `backend/map-sdk` e abra http://localhost:8080.
+Abra http://localhost:8000 (mapa) e http://localhost:8000/whatsapp/ (assistente).
+Para desenvolver o frontend com recarga: `cd frontend && MAP_SDK_URL=http://localhost:8000 npm run dev`.
 
 ## Deploy (Railway)
 
-Um serviço só, pelo `Dockerfile` da raiz (`railway.json` já aponta para ele e para o healthcheck `/api/health`). O contêiner compila o frontend e o servidor; o motor wasm e os dados já estão no repositório, então o deploy não depende do checkout do gpui-maps nem de toolchain wasm.
+Um serviço só, pelo `Dockerfile` da raiz (`railway.json` aponta para ele e para o healthcheck `/api/health`). O contêiner compila os dois frontends e sobe o FastAPI. Defina a variável `OPENROUTER_API_KEY` no serviço.
 
 ```bash
 railway init && railway up
@@ -53,6 +66,8 @@ cargo run --release -- ingest ~/Documents/kognilabs/analytica/builders-day-rio/m
 ```
 
 ## API
+
+Além das rotas abaixo: `POST /api/chat`, `GET /api/rotas`, `GET /api/geocodificar`, `GET /api/saude` (ver `backend/readme.md`).
 
 | Rota | O que devolve |
 | --- | --- |
