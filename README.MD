@@ -38,15 +38,17 @@ uvicorn api:app --port 8000
 Abra http://localhost:8000 (mapa) e http://localhost:8000/whatsapp/ (assistente).
 Para desenvolver o frontend com recarga: `cd frontend && MAP_SDK_URL=http://localhost:8000 npm run dev`.
 
-## Deploy (Railway): três serviços, sem Dockerfile (Railpack)
+## Deploy (Railway)
 
-| Serviço | Root Directory | Config File | Variáveis |
-| --- | --- | --- | --- |
-| `backend` (FastAPI + agente) | `backend` | `/backend/railway.json` | `PORT=8080`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_REASONING` |
-| `map-sdk` (Rust) | `backend/map-sdk` | `/backend/map-sdk/railway.json` | `PORT=8080` |
-| `frontend` (React) | `frontend` | `/frontend/railway.json` | `MAP_SDK_URL=http://${{map-sdk.RAILWAY_PRIVATE_DOMAIN}}:${{map-sdk.PORT}}`, `BACKEND_URL=http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:${{backend.PORT}}` |
+Três serviços, cada um com o seu `railway.json` (Railpack):
 
-Só o `frontend` precisa de domínio público. Ele repassa `/engine` e as rotas do mapa para o `map-sdk` e as do agente para o `backend` (`vite.config.ts`), porque o mapa exige a mesma origem.
+| Serviço | Pasta | Início |
+| --- | --- | --- |
+| backend (FastAPI) | `backend/` | `uvicorn api:app --host :: --port $PORT` · defina `OPENROUTER_API_KEY` |
+| map-sdk (Rust) | `backend/map-sdk/` | `./bin/map-sdk serve` |
+| frontend (Vite) | `frontend/` | `npm run start`, repassando `/api/*` e `/engine` (ver `frontend/vite.config.ts`, `MAP_SDK_URL` e `BACKEND_URL`) |
+
+O backend FastAPI também serve sozinho as rotas do mapa, o `/engine` e os frontends compilados (`frontend/dist`, `whatsapp_interface/dist`), útil para rodar tudo em uma porta localmente.
 
 ## Sobre o erro `xcrun: unable to find utility "metal"`
 
