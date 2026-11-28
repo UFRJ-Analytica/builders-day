@@ -78,29 +78,11 @@ function posMovel(a: Movel | undefined, agora: number, dur = SEL_MS): [number, n
   return [a.de[0] + (a.para[0] - a.de[0]) * f, a.de[1] + (a.para[1] - a.de[1]) * f];
 }
 
-/**
- * Silhueta de um mini ônibus (visto de cima) com a frente apontando para `rumo`
- * (graus a partir do norte, sentido horário), em lon/lat. O tamanho é dado em pixels
- * de tela e convertido para metros pelo zoom atual, para o ícone ter o mesmo tamanho
- * em qualquer aproximação.
- */
-function onibusPoligono(lon: number, lat: number, rumo: number, zoom: number): [number, number][] {
-  const px = zoom >= 13 ? 1 : zoom >= 11 ? 0.8 : 0.6;
-  const L = 30 * px, W = 14 * px, nariz = 6 * px;
-  const mpp = (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
-  const r = (rumo * Math.PI) / 180;
-  const fx = Math.sin(r), fy = Math.cos(r); // frente (leste, norte)
-  const lx = -fy, ly = fx; // esquerda
-  // (avanço, lado) em pixels: traseira reta, frente com bico indicando o sentido
-  const forma: [number, number][] = [
-    [-L / 2, W / 2], [L / 2 - nariz, W / 2], [L / 2, 0], [L / 2 - nariz, -W / 2], [-L / 2, -W / 2], [-L / 2, W / 2],
-  ];
-  const kx = 111320 * Math.cos((lat * Math.PI) / 180), ky = 110540;
-  return forma.map(([a, b]) => {
-    const e = (a * fx + b * lx) * mpp, n = (a * fy + b * ly) * mpp;
-    return [lon + e / kx, lat + n / ky];
-  });
-}
+/** Escala do ônibus 3D pelo zoom: menor de longe, tamanho cheio de perto. */
+const escalaOnibus = (zoom: number) => (zoom >= 16 ? 1.35 : zoom >= 15 ? 1.1 : zoom >= 13.5 ? 0.85 : zoom >= 12 ? 0.7 : zoom >= 10.5 ? 0.55 : 0.42);
+
+/** Faces do ônibus 3D (CSS 3D): sombra, laterais, frente, traseira e teto. A cor da linha vem em --cor. */
+const ONIBUS_HTML = '<div class="bus3d__caixa"><i class="bus3d__sombra"></i><i class="bus3d__lado bus3d__lado--a"></i><i class="bus3d__lado bus3d__lado--b"></i><i class="bus3d__frente"></i><i class="bus3d__tras"></i><i class="bus3d__teto"></i></div>';
 
 /** Rumo (graus) do deslocamento entre duas posições, ou null se ficou parado. */
 function rumoEntre(de: [number, number], para: [number, number]): number | null {
@@ -445,6 +427,48 @@ export function MapStage({
     else c.easeTo({ lon: -43.3, lat: -18, zoom: 2.1, pitch: 0, bearing: 0 }, 2200);
   }, [pronto, estado.visao]);
 
+  // ---- ônibus 3D: elementos HTML com CSS 3D sobre o mapa, reposicionados a cada quadro ----
+  const camadaOnibus = useRef<HTMLDivElement>(null);
+  const elementosOnibus = useRef(new Map<string, HTMLDivElement>());
+  const desenharOnibus3d = (c: MapController, e: EstadoMapa, agora: number) => {
+    const camada = camadaOnibus.current;
+    if (!camada) return;
+    const els = elementosOnibus.current;
+    const visiveis = new Set<string>();
+    if (e.camadas.onibus || e.modo === 'rota') {
+      const cam = c.camera();
+      const [w, h] = c.tamanho();
+      const esc = escalaOnibus(cam.zoom);
+      const a = alvoRef.current;
+      for (const m of sel.current.values()) {
+        const p = posMovel(m, agora);
+        if (!p) continue;
+        const xy = projetar(cam, p[0], p[1], w, h);
+        if (!xy || xy[0] < -60 || xy[1] < -60 || xy[0] > w + 60 || xy[1] > h + 60) continue;
+        let el = els.get(m.v.id);
+        if (!el) {
+          el = document.createElement('div');
+          el.className = 'bus3d';
+          el.innerHTML = ONIBUS_HTML;
+          camada.appendChild(el);
+          els.set(m.v.id, el);
+        }
+        visiveis.add(m.v.id);
+        const rumo = rumoEntre(m.de, m.para) ?? m.v.rumo;
+        const rumoTela = rumo - cam.bearing;
+        el.style.setProperty('--cor', cores.get(m.v.servico)?.cor ?? '#00508A');
+        el.style.transform = `translate(${xy[0].toFixed(1)}px, ${xy[1].toFixed(1)}px) scale(${esc}) perspective(520px) rotateX(${cam.pitch.toFixed(1)}deg) rotateZ(${(rumoTela - 90).toFixed(1)}deg)`;
+        el.style.zIndex = String(Math.round(xy[1]));
+        el.classList.toggle('bus3d--alvo', a?.tipo === 'onibus' && a.id === m.v.id);
+        el.style.display = '';
+      }
+    }
+    for (const [id, el] of els) {
+      if (visiveis.has(id)) continue;
+      if (!sel.current.has(id)) { el.remove(); els.delete(id); } else el.style.display = 'none';
+    }
+  };
+
   // ---- laço de desenho: ônibus deslizando entre as leituras do GPS -----------
   useEffect(() => {
     if (!pronto) return;
@@ -468,6 +492,8 @@ export function MapStage({
         c.jumpTo({ pitch: cam.pitch < 20 ? 55 : cam.pitch, bearing: cam.bearing + dt * 7 });
       }
 
+      desenharOnibus3d(c, e, agora);
+
       if (agora - ultOnibus > 90) {
         ultOnibus = agora;
         const lista: (Alvo & { tipo: 'onibus' })[] = [];
@@ -480,22 +506,8 @@ export function MapStage({
         clicaveis.current.onibus = lista;
         const a = alvoRef.current;
         const escolhido = a?.tipo === 'onibus' ? lista.find((o) => o.id === a.id) : undefined;
-        for (const n of ['realce', 'onibus-borda', 'onibus', 'onibus-forma', 'onibus-contorno']) c.remover(n);
-        if (escolhido) c.pontos('realce', 'lon,lat', [`${escolhido.lon},${escolhido.lat}`], { 'circle-color': '#12BBEF', 'circle-radius': 16 });
-        // Cada ônibus é um mini ônibus na cor da linha, com a frente no sentido do movimento.
-        const zoom = c.camera().zoom;
-        const formas = lista.map((o) => ({
-          type: 'Feature',
-          properties: { 'fill-color': cores.get(o.servico)?.cor ?? '#00508A', 'fill-opacity': 0.95 },
-          geometry: { type: 'Polygon', coordinates: [onibusPoligono(o.lon, o.lat, o.rumo, zoom)] },
-        }));
-        c.linhas('onibus-forma', formas);
-        c.linhas('onibus-contorno', formas.map((f) => ({
-          type: 'Feature',
-          properties: { 'line-color': escuroRef.current ? '#ffffff' : '#0b1220', 'line-width': 1.2 },
-          geometry: { type: 'LineString', coordinates: f.geometry.coordinates[0] },
-        })));
-
+        for (const n of ['realce', 'onibus-borda', 'onibus']) c.remover(n);
+        if (escolhido) c.pontos('realce', 'lon,lat', [`${escolhido.lon},${escolhido.lat}`], { 'circle-color': '#12BBEF', 'circle-radius': 18 });
         const seg = seguindoRef.current;
         const sv = seg ? lista.find((o) => o.id === seg) : undefined;
         if (sv) {
@@ -686,6 +698,7 @@ export function MapStage({
         src={`/engine/index.html?lon=-43.3&lat=-16&z=2.4&style=./open-streets-style.json`}
         allow="fullscreen"
       />
+      <div className="onibus-camada" ref={camadaOnibus} aria-hidden="true" />
 
       {!pronto && (
         <div className="carregando" role="status">
