@@ -1,0 +1,523 @@
+/* =========================================================================
+   Simulação de WhatsApp do Desenrola.IA — mobile-first.
+   Paleta portada de frontend/plataforma (desenrola-theme.css), para a conta
+   comercial do mock ter a mesma identidade do portal.
+
+   Regra de layout: o documento NÃO rola. Só a lista de mensagens rola, como
+   em aplicativo. Alturas em dvh e área segura respeitada, para o teclado do
+   celular não empurrar a barra de digitação para fora da tela.
+   ========================================================================= */
+:root {
+  --ink: #11201a;
+  --ink-2: #4b605b;
+  --ink-3: #6b7d77;
+  --navy: #0f1512;
+  --navy-2: #103e33;
+  --on-navy: #ffffff;
+  --on-navy-2: #cfe2d9;
+  --lime: #00e676;
+  --paper: #ffffff;
+  --warm: #f8f7f0;
+  --chat-bg: #efeae1;
+  --bubble-in: #ffffff;
+  --bubble-out: #e4f7ec;
+  --rule: #dde3e0;
+  --notice: #fdf4dd;
+  --notice-ink: #6d5520;
+  --danger: #a92b2b;
+  --radius: 14px;
+  --hit: 44px;
+  --font: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font);
+  color: var(--ink);
+  background: var(--warm);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;              /* o documento não rola: só a lista */
+  overscroll-behavior: none;
+}
+
+button, input, textarea { font: inherit; color: inherit; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+:where(button, a, input, textarea):focus-visible {
+  outline: 3px solid var(--navy);
+  outline-offset: 2px;
+}
+
+/* ---- Casca da demonstração ---------------------------------------------- */
+.wa-root {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.wa-topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  padding-top: max(8px, env(safe-area-inset-top));
+  background: var(--navy-2);
+  color: var(--on-navy);
+}
+
+.wa-topbar-title { margin: 0; font-size: 0.8125rem; font-weight: 600; letter-spacing: -0.01em; }
+.wa-topbar-title span { font-weight: 400; color: var(--on-navy-2); }
+
+.wa-tabs { display: flex; gap: 4px; margin-left: auto; }
+
+.wa-tab {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid #ffffff2e;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--on-navy-2);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.wa-tab.is-on { background: var(--lime); color: var(--navy-2); border-color: var(--lime); font-weight: 600; }
+
+.wa-topbar-acts { display: flex; gap: 4px; }
+
+.wa-ghost {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid #ffffff2e;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--on-navy-2);
+  font-size: 0.75rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.wa-banner {
+  margin: 0;
+  padding: 7px 12px;
+  background: var(--notice);
+  color: var(--notice-ink);
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+/* ---- Palco e aparelho --------------------------------------------------- */
+.wa-stage {
+  flex: 1;
+  min-height: 0;                 /* deixa o filho rolar em vez de esticar */
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.wa-device {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: var(--chat-bg);
+}
+
+.wa-device-notch { display: none; }
+
+.wa-screen {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  background: var(--chat-bg);
+  overflow: hidden;
+}
+
+/* A faixa da conta comercial é opcional: só a tela do Business a usa. */
+.wa-screen > .wa-head:first-child { grid-row: 2; }
+
+/* ---- Cabeçalho da conversa --------------------------------------------- */
+.wa-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--navy);
+  color: var(--on-navy);
+}
+
+.wa-back { font-size: 1.5rem; line-height: 1; opacity: 0.85; }
+
+.wa-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--lime);
+  color: var(--navy-2);
+  font-weight: 500;
+}
+.wa-avatar-person { width: 38px; height: 38px; background: #cfe2d9; font-size: 1rem; font-weight: 600; }
+
+.wa-head-text { display: flex; flex-direction: column; min-width: 0; margin-right: auto; }
+.wa-head-text b { font-size: 0.9375rem; font-weight: 600; }
+.wa-head-text small { font-size: 0.6875rem; color: var(--on-navy-2); }
+
+.wa-head-icons { display: flex; gap: 14px; font-style: normal; opacity: 0.85; }
+.wa-head-icons i { font-style: normal; font-size: 1.125rem; }
+
+/* ---- Faixa da conta comercial ------------------------------------------ */
+.wa-biz-strip {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--warm);
+  border-bottom: 1px solid var(--rule);
+}
+
+.wa-mark { display: flex; flex-direction: column; line-height: 1.1; margin-right: auto; }
+.wa-mark-name { display: inline-flex; align-items: center; gap: 6px; font-size: 1rem; font-weight: 600; letter-spacing: -0.02em; }
+.wa-mark-name small { font-size: 1em; font-weight: 700; color: #00e676; margin-left: 0; }
+.wa-mark-name svg { flex: none; }
+/* sufixo do título da barra superior, igual ao lockup do produto */
+.wa-suffix { font-weight: 700; color: #00e676; }
+.wa-mark-sub { font-size: 0.625rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); }
+
+.wa-biz-contract { font-family: var(--mono); font-size: 0.6875rem; color: var(--ink-2); }
+
+/* ---- Lista de mensagens ------------------------------------------------- */
+.wa-list {
+  grid-row: 3;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 10px 4px;
+}
+
+.wa-encrypt {
+  margin: 0 auto 10px;
+  max-width: 30ch;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--notice);
+  color: var(--notice-ink);
+  font-size: 0.625rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.wa-msgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+
+.wa-row { display: flex; }
+.wa-row.is-out { justify-content: flex-end; }
+
+.wa-bubble {
+  position: relative;
+  max-width: min(78%, 34ch);
+  padding: 7px 9px 4px;
+  border-radius: 10px;
+  background: var(--bubble-in);
+  box-shadow: 0 1px 1px #0000001f;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.is-out .wa-bubble { background: var(--bubble-out); border-top-right-radius: 3px; }
+.is-in .wa-bubble { border-top-left-radius: 3px; }
+
+.wa-text { margin: 0; white-space: pre-wrap; overflow-wrap: break-word; }
+
+.wa-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  margin-top: 2px;
+  font-size: 0.625rem;
+  color: var(--ink-3);
+}
+
+.wa-ticks { letter-spacing: -2px; }
+.wa-ticks-lido { color: #1a7f9c; }
+
+/* ---- Template e cartões ------------------------------------------------ */
+.wa-template-tag {
+  margin: 0 0 4px;
+  font-size: 0.5625rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+}
+.wa-mono { font-family: var(--mono); text-transform: none; letter-spacing: 0; }
+
+.wa-template-foot {
+  margin: 6px 0 0;
+  padding-top: 5px;
+  border-top: 1px solid var(--rule);
+  font-size: 0.6875rem;
+  color: var(--ink-3);
+}
+
+.wa-card { margin: 2px 0 0; }
+.wa-card-title { margin: 0 0 6px; font-size: 0.8125rem; font-weight: 600; }
+
+.wa-card-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+.wa-card-total span { font-size: 0.6875rem; color: var(--ink-2); }
+.wa-card-total b { font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
+
+.wa-plans { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+
+.wa-plan {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1px 8px;
+  padding: 7px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  background: #ffffffb8;
+}
+.wa-plan-head { font-size: 0.8125rem; }
+.wa-plan-mode { color: var(--ink-2); }
+.wa-plan-total { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.wa-plan-detail { grid-column: 1 / -1; font-size: 0.6875rem; color: var(--ink-2); }
+.wa-plan-code { grid-column: 1 / -1; font-family: var(--mono); font-size: 0.5625rem; color: var(--ink-3); }
+
+.wa-card-foot { margin: 7px 0 0; font-size: 0.625rem; color: var(--ink-3); }
+
+/* ---- Aviso de sistema --------------------------------------------------- */
+.wa-notice { display: flex; justify-content: center; margin: 2px 0; }
+.wa-notice p {
+  margin: 0;
+  max-width: 36ch;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--notice);
+  color: var(--notice-ink);
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+/* ---- Digitando ---------------------------------------------------------- */
+.wa-typing { display: flex; gap: 4px; padding: 11px 12px; }
+.wa-typing span {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--ink-3);
+  animation: wa-bounce 1.2s infinite;
+}
+.wa-typing span:nth-child(2) { animation-delay: 0.15s; }
+.wa-typing span:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes wa-bounce {
+  0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-typing span { animation: none; opacity: 0.55; }
+}
+
+/* ---- Rodapé: respostas rápidas + digitação ------------------------------ */
+.wa-foot {
+  grid-row: 4;
+  background: var(--chat-bg);
+  /* --wa-kb vem do visualViewport (useKeyboardInset): é o quanto o teclado
+     virtual cobre. Sem ele, a barra ficaria atrás do teclado no celular. */
+  padding-bottom: calc(env(safe-area-inset-bottom) + var(--wa-kb, 0px));
+  transition: padding-bottom 120ms ease;
+}
+
+.wa-quicks {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.wa-quicks::-webkit-scrollbar { display: none; }
+
+.wa-quick {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--navy);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--navy);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.wa-quick:active { background: var(--bubble-out); }
+
+.wa-agent-note {
+  margin: 0;
+  padding: 6px 12px 0;
+  font-size: 0.6875rem;
+  color: var(--ink-3);
+}
+.wa-agent-stop { color: var(--danger); }
+
+/* Private copilot: a draft is deliberately outside the conversation log. */
+.wa-copilot {
+  margin: 8px 10px 0;
+  padding: 10px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--paper);
+  max-height: 38dvh;
+  overflow-y: auto;
+}
+.wa-copilot-title { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.75rem; }
+.wa-copilot-title small { color: var(--navy-2); font-size: 0.625rem; background: var(--bubble-out); border-radius: 4px; padding: 3px 5px; }
+.wa-copilot .wa-agent-note { padding: 5px 0 0; color: var(--ink-2); line-height: 1.35; }
+.wa-copilot textarea { width: 100%; min-height: 80px; padding: 8px; margin-top: 8px; border: 1px solid var(--rule); border-radius: 8px; resize: vertical; font-size: 1rem; line-height: 1.4; background: var(--warm); }
+.wa-copilot-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.wa-copilot .wa-ghost { border-color: var(--rule); color: var(--ink-2); min-height: var(--hit); }
+.wa-approve { min-height: var(--hit); padding: 7px 12px; border: 0; border-radius: 8px; background: var(--navy-2); color: var(--on-navy); font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+.wa-copilot button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Caixa de mensagem: largura toda, separada da conversa por uma régua de 1px.
+   Fica na última faixa do grid de .wa-screen, então a lista rola e a caixa
+   nunca sai da tela. Sem anexo, emoji, áudio ou câmera: nada disso funciona
+   no produto, e ícone que não faz nada é promessa falsa. */
+.wa-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-top: 1px solid var(--rule);
+  background: var(--chat-bg);
+}
+
+.wa-input { flex: 1; min-width: 0; display: flex; }
+.wa-input textarea {
+  width: 100%;
+  /* Uma linha no repouso; cresce até --wa-linhas e então rola por dentro. */
+  min-height: var(--hit);
+  max-height: calc(var(--wa-linhas, 5) * 1.4em + 22px);
+  padding: 10px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 1rem;         /* 16px evita o zoom automático do iOS ao focar */
+  line-height: 1.4;
+  resize: none;            /* a altura é calculada, não arrastada */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.wa-input textarea::placeholder { color: var(--ink-3); }
+.wa-input textarea:disabled { background: #e9e6df; color: var(--ink-3); }
+
+.wa-send {
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--navy);
+  color: var(--on-navy);
+  cursor: pointer;
+  transition: background 120ms ease, opacity 120ms ease;
+}
+.wa-send svg { display: block; margin-left: 1px; }
+.wa-send:disabled {
+  background: #b9c7c0;
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ---- Desktop: moldura de aparelho -------------------------------------- */
+@media (min-width: 1024px) {
+  .wa-stage {
+    align-items: center;
+    gap: 28px;
+    padding: 20px;
+    background: linear-gradient(160deg, #e8eee6, #f8f7f0);
+  }
+
+  .wa-device {
+    flex: 0 0 auto;
+    width: 392px;
+    height: min(100%, 812px);
+    padding: 11px;
+    border-radius: 44px;
+    background: #1d2b26;
+    box-shadow: 0 30px 70px -28px #173e3685, inset 0 0 0 2px #ffffff14;
+  }
+
+  .wa-device-notch {
+    display: block;
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 92px;
+    height: 20px;
+    border-radius: 999px;
+    background: #1d2b26;
+    z-index: 2;
+  }
+
+  .wa-screen { border-radius: 34px; }
+
+  .wa-head { padding-top: 26px; }   /* espaço do recorte da câmera */
+}
+
+/* Entre 1024 e 1180 as duas molduras não cabem inteiras: encolhe. */
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .wa-stage.is-pair { gap: 14px; }
+  .wa-stage.is-pair .wa-device { width: 352px; }
+}
+
+/* Celular: as respostas rápidas rolavam na horizontal com 36px de altura.
+   Três botões curtos cabem quebrando linha, e aí nenhum fica escondido
+   atrás de uma rolagem que ninguém procura. 44px é alvo de dedo. */
+@media (max-width: 560px) {
+  .wa-quicks {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .wa-quick {
+    min-height: 44px;
+    flex-shrink: 1;
+  }
+  .wa-composer input,
+  .wa-composer textarea {
+    font-size: 16px; /* abaixo de 16px o iOS dá zoom ao focar */
+  }
+}

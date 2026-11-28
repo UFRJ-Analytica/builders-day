@@ -1,0 +1,12 @@
+.git
+**/node_modules
+**/target
+**/dist
+frontend/assets
+**/*.wasm.gz
+**/.DS_Store
+**/__pycache__
+backend/.env
+backend/data/cache
+backend/data/usuarios.json
+entregas

@@ -1,0 +1,5 @@
+fastapi
+uvicorn
+pydantic
+numpy
+gtfs-realtime-bindings
